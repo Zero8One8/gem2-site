@@ -90,7 +90,13 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
   padding-inline:max(5vw,calc((100vw - 1480px)/2));
   overflow:hidden;
   color:#2d1739;
-  background:#d8b180 url(/gem2-site/hero-oak-table.webp) center 34%/cover no-repeat;
+  background:
+    radial-gradient(ellipse 49% 21% at 41% 82%,#56260eb0 0%,#78371361 38%,transparent 100%),
+    radial-gradient(ellipse 28% 15% at 63% 29%,#5b270ea1 0%,#8a431746 48%,transparent 100%),
+    radial-gradient(ellipse 39% 16% at 43% 59%,#6f300e68 0%,transparent 100%),
+    radial-gradient(ellipse 30% 11% at 34% 9%,#67300c91 0%,transparent 100%),
+    #d8b180 url(/gem2-site/hero-oak-table.webp) center 34%/cover no-repeat;
+  background-blend-mode:multiply,multiply,multiply,multiply,normal;
 }
 .hero-assembly::after {
   background:radial-gradient(ellipse at 6% 16%,#fff3de83 0%,transparent 20%),
