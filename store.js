@@ -445,10 +445,27 @@ function beadAppearance(product) {
   const type=/куб/.test(shape)?'cube':/овал|бочонок|рондел/.test(shape)?'oval':'round';
   return {light,dark,type};
 }
+const beadPhotoCrops = {
+  '1355':['40.83% 44.29%','1300.00% 1733.33%',0],
+  '2823':['53.75% 42.73%','900.00% 1200.00%'],
+  '2941':['78.85% 46.30%','750.00% 1000.00%'],
+  '3446':['93.43% 63.52%','1237.21% 1625.00%',0],
+  '3491':['50.18% 11.84%','616.89% 812.50%',1]
+};
+function beadPhotoStyle(product) {
+  const crop=beadPhotoCrops[product.id];
+  const croppedSource=crop && product.photos[crop[2] || 0];
+  const hasCrop=Boolean(photoCache[croppedSource]);
+  const source=hasCrop ? croppedSource : product.photos.find(path=>photoCache[path]);
+  if(!source) return '';
+  const path=photoUrl(source);
+  const [position,size]=hasCrop ? crop : ['50% 50%','300% auto'];
+  return ';--catalog-bead-photo:url(&quot;'+esc(path)+'&quot;);--catalog-bead-position:'+position+';--catalog-bead-size:'+size;
+}
 function materialSwatch(product) {
   const {light,dark,type}=beadAppearance(product);
   return '<span class="material-swatch" aria-hidden="true"><span class="bead bead-'+type+
-    '" style="--bead-light:'+light+';--bead-dark:'+dark+'"></span></span>';
+    '" style="--bead-light:'+light+';--bead-dark:'+dark+beadPhotoStyle(product)+'"></span></span>';
 }
 function drawBracelet(sequence, length) {
   let offset=0;
@@ -459,7 +476,7 @@ function drawBracelet(sequence, length) {
     const width=Math.min(21,Math.max(3,234*product.diameter/length));
     return '<span class="bead bead-'+type+'" aria-hidden="true" style="--width:'+width+
       '%;--x:'+(50+38*Math.cos(angle))+'%;--y:'+(50+38*Math.sin(angle))+
-      '%;--bead-light:'+light+';--bead-dark:'+dark+';--rotation:'+(angle+Math.PI/2)+'rad"></span>';
+      '%;--bead-light:'+light+';--bead-dark:'+dark+';--rotation:'+(angle+Math.PI/2)+'rad'+beadPhotoStyle(product)+'"></span>';
   }).join('');
 }
 function estimateBracelet(items, targetMm) {
@@ -504,7 +521,7 @@ function constructorPage() {
         <div class="board-caption"><p id="design-count" aria-live="polite"></p><div id="design-palette" class="design-palette"></div></div>
       </div>
       <button type="button" id="preview-example" class="button">Показать пример браслета</button>
-      <p class="muted sketch-note">Цвет и форма бусин показаны приблизительно.</p>
+      <p class="muted sketch-note">Фактура по фотографиям каталога. Форма и цвет на эскизе приблизительные.</p>
       <button type="button" id="enlarge-design" class="button">Рассмотреть крупнее</button>
     </div>
     <div class="controls">
