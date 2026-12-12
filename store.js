@@ -208,16 +208,13 @@ function animateHomeBracelet(scene,card) {
   const frameMs = 1000/52;
   const duration = 5250;
   const assemblyStart = 3390;
-  const cameraEase = 'cubic-bezier(.45,0,.35,1)';
-  const cameraDuration = 6600;
+  const cameraEase = 'cubic-bezier(.42,0,.58,1)';
   card.querySelector('.hero-camera').animate([
-    {transform:'scale(1.26)',easing:cameraEase},
-    {transform:'scale(1)',offset:1750/cameraDuration},
-    {transform:'scale(1)',offset:assemblyStart/cameraDuration,easing:cameraEase},
-    {transform:'scale(1.28)',offset:5100/cameraDuration},
-    {transform:'scale(1.28)',offset:5720/cameraDuration,easing:cameraEase},
+    {transform:'scale(1)',easing:cameraEase},
+    {transform:'scale(.84)',offset:1750/duration},
+    {transform:'scale(.84)',offset:assemblyStart/duration,easing:cameraEase},
     {transform:'scale(1)'}
-  ],{duration:cameraDuration,fill:'backwards'});
+  ],{duration,fill:'backwards'});
   stones.forEach((stone,index) => {
     const track = tracks[index];
     const first = track[0];

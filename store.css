@@ -127,7 +127,7 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
 .hero-assembly :focus-visible {outline-color:#74367a;outline-offset:4px}
 .hero-scene {position:absolute;inset:0;display:grid;place-items:center}
 #home-bracelet {
-  width:min(63%,840px);
+  width:min(55%,735px);
   aspect-ratio:1;
   position:relative;
   background:radial-gradient(ellipse at 50% 56%,#61351d24 10%,transparent 68%);
@@ -170,7 +170,7 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
 #replay-bracelet[hidden] {display:none}
 @media (max-width:820px) {
   .hero-assembly h1 {font-size:clamp(36px,8vw,66px)}
-  #home-bracelet {width:min(67%,480px)}
+  #home-bracelet {width:min(59%,425px)}
   #replay-bracelet {bottom:3%;right:3%;min-height:36px;padding:4px 8px;font-size:12px}
 }
 
