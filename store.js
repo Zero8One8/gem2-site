@@ -85,7 +85,11 @@ function home() {
   const scene = byId('home-bracelet');
   const replay = byId('replay-bracelet');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const play = () => animateHomeBracelet(scene);
+  let autoplay;
+  const play = () => {
+    autoplay?.disconnect();
+    animateHomeBracelet(scene);
+  };
   const syncMotion = () => {
     replay.hidden = motion.matches || !Element.prototype.animate;
     if (replay.hidden) {
@@ -95,7 +99,14 @@ function home() {
   syncMotion();
   motion.addEventListener('change', syncMotion);
   replay.addEventListener('click', play);
-  if (!replay.hidden) play();
+  if (!replay.hidden) {
+    const card = scene.closest('.hero-visual');
+    const threshold = Math.min(.58, .8*innerHeight/card.offsetHeight);
+    autoplay = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio>=threshold && !motion.matches) play();
+    },{threshold});
+    autoplay.observe(card);
+  }
 }
 function homeBracelet() {
   const count = 22;
@@ -196,8 +207,8 @@ function animateHomeBracelet(scene) {
   const cameraEase = 'cubic-bezier(.45,0,.35,1)';
   scene.animate([
     {scale:'1',easing:cameraEase},
-    {scale:'.78',offset:.32},
-    {scale:'.78',offset:assemblyStart/duration,easing:cameraEase},
+    {scale:'.70',offset:.32},
+    {scale:'.70',offset:assemblyStart/duration,easing:cameraEase},
     {scale:'1',offset:.97},
     {scale:'1'}
   ],{duration,fill:'backwards'});

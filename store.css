@@ -126,7 +126,7 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
 .hero-assembly :focus-visible {outline-color:#74367a;outline-offset:4px}
 .hero-scene {position:absolute;inset:0;display:grid;place-items:center}
 #home-bracelet {
-  width:min(54%,680px);
+  width:min(63%,840px);
   aspect-ratio:1;
   position:relative;
   background:radial-gradient(ellipse at 50% 56%,#61351d24 10%,transparent 68%);
@@ -141,6 +141,7 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
   border-radius:50%;
   background:#735875 var(--stone-photo) var(--stone-position)/var(--stone-size) no-repeat;
   box-shadow:inset 0 1px 3px #fff3,inset -2px -3px 6px #190b245c,2px 6px 9px #0e071ba6;
+  filter:saturate(1.24) contrast(1.07) brightness(1.045);
 }
 .hero-stone[data-texture="0"] { --stone-photo:url(/gem2-site/photos/3afa0e1c84df0469.webp); --stone-position:72.13% 18.75%; --stone-size:298.05% 385.71%; } /* Аметист */
 .hero-stone[data-texture="11"] { --stone-photo:url(/gem2-site/photos/3afa0e1c84df0469.webp); --stone-position:82.66% 59.94%; --stone-size:303.47% 392.73%; } /* Аметист */
@@ -169,7 +170,7 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
 #replay-bracelet[hidden] {display:none}
 @media (max-width:820px) {
   .hero-assembly h1 {font-size:clamp(36px,8vw,66px)}
-  #home-bracelet {width:min(60%,425px)}
+  #home-bracelet {width:min(67%,480px)}
   #replay-bracelet {bottom:3%;right:3%;min-height:36px;padding:4px 8px;font-size:12px}
 }
 
