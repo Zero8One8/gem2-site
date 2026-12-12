@@ -1,0 +1,635 @@
+const main = document.querySelector('#main');
+const root = 'https://101-gem.ru';
+const money = new Intl.NumberFormat('ru-RU', {style:'currency',currency:'RUB',maximumFractionDigits:2});
+const number = new Intl.NumberFormat('ru-RU');
+const byId = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const normalize = value => String(value ?? '').toLocaleLowerCase('ru').replaceAll('ё','е');
+const legacyHashes = {'#catalog':'/catalog/','#collection':'/catalog/','#atelier':'/constructor/','#museum':'/o-nas/','#delivery':'/dostavka-i-oplata/'};
+const siteBase = '/gem2-site';
+const siteUrl = url => url.startsWith('/') && !url.startsWith('//') && !url.startsWith(siteBase+'/') ? siteBase+url : url;
+const path = location.pathname.slice(siteBase.length).replace(/\/$/,'') || '/';
+if (path==='/' && legacyHashes[location.hash]) location.replace(siteUrl(legacyHashes[location.hash]));
+const params = new URLSearchParams(location.search);
+const productUrl = product => siteUrl('/product/?id=') + encodeURIComponent(product.id);
+const catalogUrl = category => siteUrl('/catalog/') + (category ? '?category='+encodeURIComponent(category) : '');
+const isBead = product => product.categories.some(([category]) => category === 'Бусины из камня');
+let photoCache = {};
+const photoUrl = path => siteUrl(photoCache[path] || '/placeholder.webp');
+const picture = (product, index) => {
+  const photos=product?.photos || [];
+  return photoUrl(index===undefined ? photos.find(path=>photoCache[path]) : photos[index]);
+};
+const price = product => money.format(product.price);
+const btn = (label, href, primary=false) => '<a class="button '+(primary?'primary':'')+'" href="'+esc(siteUrl(href))+'">'+esc(label)+'</a>';
+const page = (title, content) => {
+  document.title = title+' — 101 GEM';
+  main.innerHTML = '<div class="wrap"><div class="breadcrumbs"><a href="/gem2-site/">Главная</a><span> / </span>'+esc(title)+'</div><h1>'+esc(title)+'</h1>'+content+'</div>';
+};
+document.addEventListener('error', event => {
+  const img = event.target;
+  if (img instanceof HTMLImageElement && img.getAttribute('src') !== siteUrl('/placeholder.webp')) img.src = siteUrl('/placeholder.webp');
+}, true);
+function read(key, fallback) {
+  try {return JSON.parse(localStorage.getItem('101gem-v3-'+key)) ?? fallback;} catch {return fallback;}
+}
+function readList(key) {
+  const value=read(key,[]);
+  return Array.isArray(value)?value:[];
+}
+function write(key, value) {
+  try {localStorage.setItem('101gem-v3-'+key, JSON.stringify(value));} catch {}
+}
+let products = [];
+let content = {};
+let inventory;
+let bag;
+function updateCount() {
+  byId('bag-count').textContent = [...bag.values()].reduce((sum, qty) => sum + qty, 0);
+}
+function changeBag(id, quantity) {
+  const stock = Math.floor(inventory.get(id)?.stock || 0);
+  const next = Math.max(0, Math.min(stock, quantity));
+  if (next) bag.set(id,next);
+  else bag.delete(id);
+  write('bag', [...bag]);
+  updateCount();
+}
+function card(product) {
+  const url = productUrl(product);
+  return '<article class="card"><a class="card-image" href="'+url+'"><img loading="lazy" decoding="async" src="'+esc(picture(product))+'" alt="'+esc(product.name)+'"></a><div class="card-content"><p class="muted subtle">'+esc(product.stone || product.categories[0]?.[0])+'</p><h3><a href="'+url+'">'+esc(product.name)+'</a></h3><p class="price">'+price(product)+(isBead(product)?' / шт.':'')+'</p><p class="status '+(product.stock>0?'':'unavailable')+'">'+(product.stock>0?'В наличии по выгрузке':'Нет в наличии по выгрузке')+'</p></div></article>';
+}
+function sample(category) {
+  return products.find(p => p.stock > 0 && p.photos.length && p.categories.some(([group])=>group===category));
+}
+function home() {
+  const categories = ['Бусины из камня','Браслеты','Подвески','Изделия из камня'];
+  main.innerHTML = '<section class="hero hero-assembly"><div class="wrap"><p class="eyebrow">МАГАЗИН-МУЗЕЙ · ЖУКОВСКИЙ</p><h1>Камни, к которым<br><em>хочется прикоснуться</em></h1><p>Натуральные камни, украшения ручной работы и бусины поштучно. Для коллекции, подарка или браслета по собственному эскизу.</p><div class="actions">'+btn('Собрать браслет','/constructor/',true)+btn('Смотреть каталог','/catalog/')+'</div></div>'+homeBracelet()+'</section>'+
+  '<section class="wrap"><p class="eyebrow">КАТАЛОГ</p><h2>Выберите, с чего начать</h2><div class="showcase">'+categories.map(category=>'<a href="'+catalogUrl(category)+'"><img loading="lazy" src="'+esc(picture(sample(category)))+'" alt=""><span>'+category+'</span></a>').join('')+'</div></section>'+
+  '<section class="feature"><div class="wrap split"><img loading="lazy" src="/gem2-site/hero.webp" alt="Эскиз браслета из натуральных камней"><div><p class="eyebrow">КОНСТРУКТОР</p><h2>Браслет, который придумали вы</h2><p>Подберите камни по дате рождения или соберите сочетание вручную. Посмотрите, как бусины выглядят вместе, и перенесите состав в корзину.</p>'+btn('Открыть мастерскую','/constructor/?example=1',true)+'</div></div></section>'+
+  '<section class="wrap stone-discovery"><div><p class="eyebrow">ПОДБОР ПО КАМНЮ</p><h2>Какой камень ваш?</h2><p class="muted">Откройте подборку по минералу и рассмотрите камни в каталоге.</p></div><div class="stone-picks">'+[['Аметист','#7e509d'],['Агат','#ad6856'],['Лазурит','#364e9b'],['Гранат','#8e334a'],['Амазонит','#408c88']].map(([name,color])=>{
+    const product=products.find(p=>p.stock>0&&p.photos.length&&normalize(p.name).startsWith(normalize(name)));
+    return '<a href="/gem2-site/catalog/?q='+encodeURIComponent(name)+'" style="--stone:'+color+'"><img loading="lazy" src="'+esc(picture(product))+'" alt=""><span>'+name+'</span></a>';
+  }).join('')+'</div></section>'+
+  '<section class="wrap"><p class="eyebrow">ИЗ КАТАЛОГА</p><h2>В наличии по выгрузке</h2><div class="grid">'+categories.map(category=>sample(category)).filter(Boolean).map(card).join('')+'</div></section>'+
+  '<section class="feature"><div class="wrap split"><div><p class="eyebrow">МАГАЗИН-МУЗЕЙ</p><h2>Приходите знакомиться с камнями</h2><p>В Жуковском можно рассмотреть камни вживую, подобрать бусины и обсудить украшение на заказ.</p><div class="actions">'+btn('Адрес и часы работы','/o-nas/',true)+btn('Мастер-классы','/master-classes/')+'</div></div><img loading="lazy" src="'+esc(picture(sample('Изделия из камня')))+'" alt="Камень из каталога"></div></section>'+
+  '<section class="wrap"><h2>Журнал о камнях</h2>'+articleTiles()+'<div class="journal-actions">'+btn('Все статьи магазина','/articles/')+'</div></section>';
+  animateHomeBracelet(byId('home-bracelet'));
+}
+function homeBracelet() {
+  const count=16;
+  const beads=Array.from({length:count},(_,index)=>{
+    const angle=(index/count)*2*Math.PI-Math.PI/2;
+    const x=50+35*Math.cos(angle);
+    const y=50+32*Math.sin(angle);
+    return '<span class="hero-stone" style="--x:'+x+'%;--y:'+y+'%;--texture:'+((index%4)*100/3)+'%"></span>';
+  }).join('');
+  return '<div class="hero-scene"><div id="home-bracelet" role="img" aria-label="Браслет из натуральных камней">'+beads+'</div></div>';
+}
+function animateHomeBracelet(scene) {
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  if(motion.matches || !Element.prototype.animate) return;
+  const size=scene.clientWidth;
+  if(!size) return;
+  const animations=[...scene.children].map((stone,index)=>{
+    const angle=index*2.399963;
+    const startX=size*(.5+.255*Math.cos(angle));
+    const startY=size*(.73+.14*Math.sin(angle));
+    const dx=startX-stone.offsetLeft;
+    const dy=startY-stone.offsetTop;
+    const turn=index%2 ? 110 : -110;
+    return stone.animate([
+      {translate:dx+'px '+dy+'px',rotate:turn+'deg'},
+      {translate:(dx*.43)+'px '+(dy*.45-size*.095)+'px',rotate:(turn*.4)+'deg',offset:.52},
+      {translate:'0 0',rotate:'0deg'}
+    ],{duration:760,delay:110+index*65,easing:'cubic-bezier(.22,.64,.28,1)',fill:'backwards'});
+  });
+  motion.addEventListener('change',()=>{
+    for(const animation of animations) animation.cancel();
+  },{once:true});
+}
+function unique(values) {
+  return [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
+}
+const option = (label,value=label) => '<option value="'+esc(value)+'">'+esc(label)+'</option>';
+function catalog() {
+  const category = params.get('category') || '';
+  const groups = unique(products.flatMap(p=>p.categories.map(parts=>parts[0])));
+  const subset = category ? products.filter(p=>p.categories.some(parts=>parts[0]===category)) : products;
+  const facets = [['stone','Камень'],['color','Цвет'],['shape','Форма'],['size','Размер']];
+  page(category || 'Каталог', '<div class="catalog-layout"><nav class="category-list" aria-label="Разделы каталога">'+['',...groups].map(group=>'<a '+(category===group?'aria-current="page"':'')+' href="'+catalogUrl(group)+'">'+esc(group || 'Все товары')+'</a>').join('')+'</nav><div><div class="filters"><label class="wide">Поиск<input id="search" type="search" placeholder="Например, аметист 8 мм"></label><label>Подкатегория<select id="sub">'+option('Все','')+unique(subset.flatMap(p=>p.categories.filter(parts=>!category || parts[0]===category).map(parts=>parts[1]))).map(value=>option(value)).join('')+'</select></label><label>Порядок<select id="sort">'+option('Сначала в наличии','stock')+option('По возрастанию цены','asc')+option('По убыванию цены','desc')+option('По названию','name')+'</select></label>'+
+  facets.map(([key,label])=>'<label>'+label+'<select id="'+key+'">'+option('Все','')+unique(subset.map(p=>p[key])).map(value=>option(value)).join('')+'</select></label>').join('')+
+  '<label class="check"><input id="available" type="checkbox"> В наличии</label><button id="reset" class="button" type="button">Сбросить фильтры</button></div><p id="results" class="muted" aria-live="polite"></p><div id="grid" class="grid"></div><div id="pager" class="pager"></div></div></div>');
+  byId('search').value = params.get('q') || '';
+  let offset = 0;
+  const perPage = 24;
+  const sorters = {stock:(a,b)=>Number(b.stock>0)-Number(a.stock>0),asc:(a,b)=>a.price-b.price,desc:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name,'ru')};
+  function render() {
+    const query = normalize(byId('search').value).trim().split(/\s+/).filter(Boolean);
+    const sub = byId('sub').value;
+    const items = subset.filter(product => {
+      const match = normalize([product.name,product.stone,product.color,product.shape,product.size,...product.categories.flat()].join(' '));
+      return query.every(word=>match.includes(word)) && (!sub || product.categories.some(parts=>(!category || parts[0]===category) && parts[1]===sub)) && facets.every(([key])=>!byId(key).value || product[key]===byId(key).value) && (!byId('available').checked || product.stock>0);
+    }).sort(sorters[byId('sort').value]);
+    byId('results').textContent = items.length ? 'Найдено: '+number.format(items.length)+' · показаны '+(offset+1)+'–'+Math.min(offset+perPage,items.length) : 'Ничего не найдено. Измените запрос или сбросьте фильтры.';
+    byId('grid').innerHTML = items.slice(offset,offset+perPage).map(card).join('');
+    byId('pager').innerHTML = items.length>perPage ? '<button class="button" id="prev" '+(!offset?'disabled':'')+'>Назад</button><span>Страница '+(Math.floor(offset/perPage)+1)+' из '+Math.ceil(items.length/perPage)+'</span><button class="button" id="next" '+(offset+perPage>=items.length?'disabled':'')+'>Дальше</button>' : '';
+  }
+  function resetPage() {offset=0; render();}
+  document.querySelector('.filters').addEventListener('input',resetPage);
+  byId('reset').onclick = () => {document.querySelectorAll('.filters input').forEach(input=>{input.value='';input.checked=false;});document.querySelectorAll('.filters select').forEach(select=>select.selectedIndex=0);resetPage();};
+  byId('pager').onclick = event => {
+    if (!['next','prev'].includes(event.target.id)) return;
+    offset += event.target.id==='next' ? perPage : -perPage;
+    render();
+    byId('results').scrollIntoView({block:'start'});
+  };
+  render();
+}
+function productPage() {
+  const product = inventory.get(params.get('id')) || products.find(p=>p.original && p.original.replace(/\/$/,'')===path);
+  if (!product) return page('Товар не найден',btn('Смотреть каталог','/catalog/',true));
+  const recent = readList('recent').filter(id=>id!==product.id);
+  write('recent',[product.id,...recent].slice(0,24));
+  const quantity = Math.max(0,Math.floor(product.stock)-(bag.get(product.id)||0));
+  const properties = [['Камень',product.stone],['Цвет',product.color],['Форма',product.shape],['Размер',product.size],['Код товара',product.id]];
+  page(product.name,'<div class="split detail"><div class="gallery"><img id="photo" class="gallery-main" src="'+esc(picture(product))+'" alt="'+esc(product.name)+'"><div class="thumbs">'+product.photos.map((path,index)=>photoCache[path]?'<button type="button" data-index="'+index+'" aria-label="Фото '+(index+1)+'"><img loading="lazy" src="'+esc(picture(product,index))+'" alt=""></button>':'').join('')+'</div></div><div><p class="eyebrow">'+esc(product.categories[0]?.join(' · '))+'</p><h2>'+price(product)+(isBead(product)?' <small>/ шт.</small>':'')+'</h2><p class="status">'+(product.stock>0?'По выгрузке в наличии: '+number.format(product.stock):'По выгрузке нет в наличии')+'</p><p>'+esc(product.description)+'</p><dl class="specs">'+properties.filter(([,value])=>value).map(([label,value])=>'<dt>'+label+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl><div class="actions">'+(quantity?'<form id="add-form" class="quantity"><label for="quantity">Кол-во</label><input id="quantity" type="number" min="1" max="'+quantity+'" value="1" required><button class="button primary">В корзину</button></form>':'')+(wholeBead(product)&&beadSize(product)&&product.stock>0?btn('В конструктор','/constructor/?bead='+encodeURIComponent(product.id)):'')+'</div><p id="product-status" role="status" class="status"></p><div class="actions">'+btn('К разделу',catalogUrl(product.categories[0]?.[0]))+(product.original?btn('На действующем сайте',root+product.original):'')+'</div></div></div>');
+  document.querySelector('.thumbs').onclick = event => {
+    const button = event.target.closest('button');
+    if (button) byId('photo').src = picture(product,Number(button.dataset.index));
+  };
+  const form = byId('add-form');
+  if (form) form.onsubmit = event => {
+    event.preventDefault();
+    changeBag(product.id,(bag.get(product.id)||0)+Number(byId('quantity').value));
+    const remaining = Math.floor(product.stock)-(bag.get(product.id)||0);
+    byId('product-status').textContent='Добавлено в корзину. Сейчас в корзине: '+bag.get(product.id)+'.';
+    if (!remaining) form.hidden=true;
+    else {byId('quantity').max=remaining;byId('quantity').value=1;}
+  };
+}
+function cart() {
+  if (!bag.size) return page('Корзина','<p>Корзина пока пуста.</p>'+btn('Смотреть каталог','/catalog/',true));
+  const total = [...bag].reduce((sum,[id,qty])=>sum+inventory.get(id).price*qty,0);
+  page('Корзина','<div id="cart-list">'+[...bag].map(([id,qty])=>{
+    const p = inventory.get(id);
+    return '<div class="cart-row">'+(wholeBead(p)?materialSwatch(p):'<img src="'+esc(picture(p))+'" alt="">')+'<div><a href="'+productUrl(p)+'"><strong>'+esc(p.name)+'</strong></a><p class="muted">'+price(p)+(wholeBead(p)?' / бусина':'')+'</p></div><div class="quantity" data-id="'+esc(id)+'"><button class="button" aria-label="Уменьшить количество" data-step="-1">−</button><span>'+qty+'</span><button class="button" aria-label="Увеличить количество" data-step="1" '+(qty>=Math.floor(p.stock)?'disabled':'')+'>+</button></div><strong class="row-total">'+money.format(p.price*qty)+'</strong></div>';
+  }).join('')+'</div><div class="cart-summary"><h2>Итого '+money.format(total)+'</h2><div class="actions">'+btn('Перейти к оформлению','/checkout/',true)+btn('Продолжить покупки','/catalog/')+'</div></div>');
+  byId('cart-list').onclick = event => {
+    const button = event.target.closest('button[data-step]');
+    if (!button) return;
+    const id = button.parentElement.dataset.id;
+    changeBag(id,(bag.get(id)||0)+Number(button.dataset.step));
+    cart();
+    const next = [...document.querySelectorAll('[data-id]')].find(row=>row.dataset.id===id);
+    (next?.querySelector('[data-step="'+button.dataset.step+'"]:not(:disabled)') || document.querySelector('.cart-summary .button, main .button'))?.focus();
+  };
+}
+function checkout() {
+  if (!bag.size) return page('Оформление','<p>Сначала добавьте товары в корзину.</p>'+btn('Смотреть каталог','/catalog/',true));
+  page('Оформление','<p class="notice">Демонстрационное оформление. Данные не отправляются, оплата не списывается.</p><div class="split detail"><form class="form" id="checkout"><label>Имя<input name="name" autocomplete="given-name" required></label><label>Телефон<input type="tel" name="phone" autocomplete="tel" required></label><label>Получение<select name="delivery" id="method"><option value="pickup">Самовывоз · Жуковский, Гастелло, 1</option><option value="ship">Доставка</option></select></label><label id="address-label" hidden>Город и адрес<input id="address" name="address" autocomplete="street-address"></label><button class="button primary">Проверить заказ</button><p role="status" id="checkout-result"></p></form><div><h2>Ваш заказ</h2>'+[...bag].map(([id,qty])=>'<p>'+esc(inventory.get(id).name)+' × '+qty+'</p>').join('')+'<strong>Товары: '+money.format([...bag].reduce((sum,[id,qty])=>sum+inventory.get(id).price*qty,0))+'</strong></div></div>');
+  byId('method').onchange = () => {const ship = byId('method').value==='ship';byId('address-label').hidden=!ship;byId('address').required=ship;};
+  const localCrm=false;
+  let requestId;
+  byId('checkout').onsubmit = async event => {
+    event.preventDefault();
+    const form=event.target;
+    const result=byId('checkout-result');
+    if(!localCrm) {
+      result.textContent='Данные заполнены. Тестовый сценарий завершён, заказ в магазин не отправлен.';
+      return;
+    }
+    const button=form.querySelector('button');
+    button.disabled=true;
+    try {
+      const capability=await fetch('/api/crm/capabilities');
+      if(!capability.ok || !(await capability.json()).checkout) {
+        result.textContent='Тестовый сценарий завершён. Локальная CRM сейчас недоступна.';
+        button.disabled=false;
+        return;
+      }
+      requestId ||= crypto.randomUUID();
+      const fields=Object.fromEntries(new FormData(form));
+      const response=await fetch('/api/crm/orders',{
+        method:'POST',headers:{'Content-Type':'application/json','X-Gem-CRM':'1'},
+        body:JSON.stringify({...fields,request_id:requestId,items:[...bag].map(([id,quantity])=>({id,quantity}))})
+      });
+      const saved=await response.json();
+      if(!response.ok) throw new Error(saved.error);
+      result.innerHTML='Тестовый заказ №'+Number(saved.id)+' сохранён в локальной CRM. '+btn('Открыть CRM','/crm/');
+      for(const field of form.querySelectorAll('input,select')) field.disabled=true;
+      return;
+    } catch(error) {
+      result.textContent=error.message || 'Не удалось сохранить заказ.';
+    }
+    button.disabled=false;
+  };
+}
+const articleEntries = [
+  ['agat','Агат','Как природные слои создают рисунок, по которому легко узнать агат.','/product-2.webp'],
+  ['zhemchug-mayorka','Жемчуг Майорка','Из чего делают жемчуг Майорка и за что его ценят в украшениях.','/product-1.webp'],
+  ['cherepakhovyy-agat-turitella','Черепаховый агат Турителла','О камне, в рисунке которого сохранились следы древних раковин.','/product-5.webp']
+];
+function articleTiles() {
+  return '<div class="article-list">'+articleEntries.map(([slug,title,summary,image])=>'<article class="article-tile"><a href="/gem2-site/articles/'+slug+'/"><img src="'+esc(content.articles?.[slug]?.photo ? photoUrl(content.articles[slug].photo) : image)+'" alt="" loading="lazy"><h3>'+title+'</h3></a><p>'+summary+'</p><a href="/gem2-site/articles/'+slug+'/">Читать</a></article>').join('')+'</div>';
+}
+const editorial = {
+  '/o-nas':['Магазин-музей','<div class="split"><div><p>Магазин-музей 101 GEM находится в Жуковском. Здесь можно рассмотреть камни, выбрать бусины поштучно и обсудить украшение на заказ.</p><h2>Как нас найти</h2><p>Жуковский, ул. Гастелло, 1<br>Пн–пт 10:00–18:00 · сб–вс по звонку</p><p><a href="tel:+79253933700">+7 (925) 393-37-00</a><br><a href="tel:+74993933700">+7 (499) 393-37-00</a></p><div class="actions">'+btn('Посмотреть на карте','https://yandex.ru/maps/?text='+encodeURIComponent('Жуковский, улица Гастелло, 1'),true)+btn('Мастер-классы','/master-classes/')+'</div></div><img src="/gem2-site/product-5.webp" alt="Друза аметиста"></div>'],
+  '/master-classes':['Мастер-классы','<div class="split"><div><p>В мастерской 101 GEM проводят занятия по созданию украшений. Уточнить формат, свободные даты и условия участия можно по телефону.</p><div class="actions">'+btn('Уточнить расписание','tel:+79253933700',true)+btn('Попробовать конструктор','/constructor/')+'</div></div><img src="/gem2-site/hero.webp" alt="Браслет из камней"></div>'],
+
+  '/otzyvy':['Отзывы покупателей','<div class="prose"><p>Отзывы о магазине, украшениях и камнях собраны на действующем сайте 101 GEM.</p>'+btn('Открыть опубликованные отзывы',root+'/otzyvy/',true)+'</div>'],
+  '/login':['Личный кабинет','<div class="prose"><p>Вход в существующий аккаунт и история заказов доступны на действующем сайте магазина.</p>'+btn('Войти на 101-gem.ru',root+'/login/',true)+'</div>'],
+  '/novinki':['Новинки','<div class="prose"><p>Последние поступления публикуются в разделе новинок магазина. В выгрузке каталога даты поступления отсутствуют.</p><div class="actions">'+btn('Открыть новинки',root+'/novinki/',true)+btn('Смотреть каталог','/catalog/')+'</div></div>'],
+
+};
+const stones = ['Аметист','Лунный камень','Цитрин','Горный хрусталь','Агат','Авантюрин','Лазурит','Гранат','Розовый кварц'];
+const missing = [3,1,0,4,2,5,6,7,8];
+const sum = list => list.reduce((total,x)=>total+x,0);
+const asDigits = value => String(value).split('').map(Number);
+function parseBirthDate(value, today = new Date()) {
+  const input = value.trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input);
+  const local = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(input) || /^(\d{2})(\d{2})(\d{4})$/.exec(input);
+  if (!iso && !local) return null;
+  const [year, month, day] = (iso ? iso.slice(1) : [local[3], local[2], local[1]]).map(Number);
+  const date = new Date(year, month - 1, day);
+  if (year < 1900 || date > today || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+  return [year, month, day];
+}
+function matchDate([year,month,day]) {
+  const digits = asDigits(String(day).padStart(2,'0')+String(month).padStart(2,'0')+year);
+  const first = sum(digits);
+  const third = Math.abs(first - 2*digits[0]);
+  const matches = [...digits,first,sum(asDigits(first)),third,sum(asDigits(third))].filter(n=>n>=1&&n<=9).map(n=>n-1);
+  missing.forEach((stone,index)=>{if(!digits.includes(index+1)) matches.push(stone);});
+  return [...new Set(matches)].slice(0,5).map(index=>stones[index]);
+}
+function beadSize(product) {
+  const measure = value => String(value).match(/(\d+(?:[.,]\d+)?)\s*(?:[-–—]\s*(\d+(?:[.,]\d+)?))?\s*мм/i);
+  const match = measure(product.size) || measure(product.name);
+  if (!match) return null;
+  const values = match.slice(1).filter(Boolean).map(value=>Number(value.replace(',','.')));
+  const result = sum(values)/values.length;
+  return result >= 2 && result <= 60 ? result : null;
+}
+function wholeBead(product) {
+  return isBead(product) && !/(?:браслет|подвеска|колье|серьги|ч[её]тки|набор|комплект|\bлот|нить|[½¼¾]|\d+\s*шт\b|\d+\s*шт\.)/iu.test(product.name);
+}
+const mineralTones = [
+  [/аметист/, '#a980cd', '#462260'],
+  [/лунн|адуляр|селенит/, '#ebe8f1', '#898198'],
+  [/цитрин|янтар/, '#e6b959', '#9c561e'],
+  [/горн.{0,4}хрустал|кварц прозрач|прозрачн.{0,4}кварц/, '#eef3f8', '#a8a6bc'],
+  [/розов.{0,4}кварц|кварц розов/, '#e5aac5', '#985773'],
+  [/авантюрин|нефрит|малахит/, '#77ad8a', '#245e48'],
+  [/лазурит|содалит/, '#607cc5', '#273765'],
+  [/гранат|рубин/, '#a95270', '#541934'],
+  [/амазонит|бирюз/, '#81c5ba', '#347770'],
+  [/агат|яшм/, '#c99f90', '#71485c']
+];
+const colorTones = [
+  [/черн|сер|графит/, '#8c7c97', '#3c2a48'],
+  [/розов/, '#e8a7c7', '#91476c'],
+  [/фиолет|сирен/, '#b082cb', '#55326e'],
+  [/зелен/, '#80af8a', '#325e46'],
+  [/син|голуб/, '#88b1d8', '#37577d'],
+  [/желт|золот|оранж/, '#e7bf74', '#a46436'],
+  [/красн|бордо/, '#c67d8c', '#74283e'],
+  [/бел|прозрач/, '#f0eaf4', '#a9a0b7']
+];
+function beadAppearance(product) {
+  const matchTone = (tones, value) => tones.find(([pattern])=>pattern.test(normalize(value)));
+  const [,light,dark] = matchTone(colorTones,product.color) ||
+    matchTone(mineralTones,product.stone || product.name) || [null,'#b49abd','#6a4f77'];
+  const shape=normalize(product.shape+' '+product.name);
+  const type=/куб/.test(shape)?'cube':/овал|бочонок|рондел/.test(shape)?'oval':'round';
+  return {light,dark,type};
+}
+function materialSwatch(product) {
+  const {light,dark,type}=beadAppearance(product);
+  return '<span class="material-swatch" aria-hidden="true"><span class="bead bead-'+type+
+    '" style="--bead-light:'+light+';--bead-dark:'+dark+'"></span></span>';
+}
+function drawBracelet(sequence, length) {
+  let offset=0;
+  return sequence.map(product=>{
+    const angle=(offset+product.diameter/2)/length*2*Math.PI-Math.PI/2;
+    offset+=product.diameter;
+    const {light,dark,type}=beadAppearance(product);
+    const width=Math.min(21,Math.max(3,234*product.diameter/length));
+    return '<span class="bead bead-'+type+'" aria-hidden="true" style="--width:'+width+
+      '%;--x:'+(50+38*Math.cos(angle))+'%;--y:'+(50+38*Math.sin(angle))+
+      '%;--bead-light:'+light+';--bead-dark:'+dark+';--rotation:'+(angle+Math.PI/2)+'rad"></span>';
+  }).join('');
+}
+function estimateBracelet(items, targetMm) {
+  const sequence = [];
+  let length = 0;
+  if (items.length) {
+    for(let i=0;i<150;i++){
+      const index=i%items.length;
+      const item=items[index];
+      const next=length+item.diameter;
+      if(i>=items.length && Math.abs(next-targetMm)>=Math.abs(length-targetMm)) break;
+      sequence.push(item);
+      length=next;
+    }
+  }
+  return {sequence,length};
+}
+function constructorPage() {
+  const beads = products.filter(p=>wholeBead(p) && p.stock>=1 && beadSize(p) !== null)
+    .map(p=>({...p,diameter:beadSize(p)}));
+  const beadMap = new Map(beads.map(p=>[p.id,p]));
+  const fittings = products.filter(p=>p.stock>=1 && p.categories.some(([group,type])=>group==='Фурнитура' && /замоч|заст[её]ж/i.test(type || p.name)));
+  const saved = read('design',[]);
+  const initial = params.get('bead');
+  const design = new Set((Array.isArray(saved) ? saved : []).filter(id=>beadMap.has(id)).slice(0,8));
+  if (initial && beadMap.has(initial)) {
+    if (design.size>=8) design.delete([...design].at(-1));
+    design.add(initial);
+  }
+  page('Конструктор браслетов', `
+  <p class="muted">Выберите бусины из каталога или начните с подбора по дате рождения.</p>
+  <div class="studio split">
+    <div class="stage" id="design-preview" tabindex="-1">
+      <div class="jewel-board" id="jewel-board">
+        <div class="board-brand" aria-hidden="true">101 <span>GEM</span></div>
+        <div class="bracelet" id="bracelet" role="img" aria-label="Эскиз браслета"></div>
+        <div class="board-caption"><p id="design-count" aria-live="polite"></p><div id="design-palette" class="design-palette"></div></div>
+      </div>
+      <label class="preview-style">Вид браслета<select id="bead-style"><option value="drilled">Круглые бусины</option><option value="classic">Прежний эскиз</option></select></label>
+      <p class="muted sketch-note">Цвет и форма бусин показаны приблизительно.</p>
+      <button type="button" id="enlarge-design" class="button">Рассмотреть крупнее</button>
+    </div>
+    <div class="controls">
+      <form class="form" id="date-form" novalidate>
+        <label>Дата рождения<input type="text" id="birth" placeholder="Например, 15.04.1990" maxlength="10" aria-describedby="suggestions" required></label>
+        <div class="actions"><button type="submit" class="button primary">Подобрать камни</button><button type="button" class="button" id="try-example">Попробовать на примере</button></div>
+      </form>
+      <p class="muted" id="suggestions" role="status">Введите дату в формате ДД.ММ.ГГГГ. Она остаётся в браузере.</p>
+      <form class="form" id="bead-form">
+        <label>Найти бусину<input type="search" id="bead-search" placeholder="Например, гранат 8 мм"></label>
+        <label>Бусина из каталога<select id="bead-select"></select></label>
+        <button class="button" type="submit" id="add-bead">Добавить в сочетание</button>
+        <p id="bead-result" class="muted" role="status"></p>
+        <a href="#design-preview" class="preview-jump">Посмотреть эскиз</a>
+      </form>
+      <div class="form">
+        <label>Обхват запястья <output id="measure" for="size"></output><input type="range" min="12" max="25" step=".5" value="16" id="size"></label>
+        <label>Припуск, см<input type="number" min="0" max="4" step=".5" value="1.5" id="allowance"></label>
+        <label>Застёжка<select id="fitting">${option('Без застёжки','')}${fittings.map(p=>option(p.name+' · '+price(p),p.id)).join('')}</select></label>
+      </div>
+      <label class="arrangement">Порядок бусин<select id="arrangement"><option value="alternate">Чередовать камни</option><option value="grouped">Собрать по цветам</option></select></label>
+      <div id="composition"></div>
+      <div class="actions"><button type="button" class="button primary" id="design-cart">Состав в корзину</button><button type="button" class="button" id="download-design">Скачать состав</button><button type="button" class="button" id="clear-design">Очистить</button></div>
+      <p class="status" id="design-status" role="status"></p>
+    </div>
+  </div>
+  <dialog class="design-dialog" id="design-dialog" aria-label="Эскиз браслета крупным планом">
+    <form method="dialog"><button class="button" type="submit">Закрыть</button></form>
+    <div id="design-large"></div>
+  </dialog>`);
+  const remaining = id => Math.max(0,Math.floor(inventory.get(id)?.stock || 0)-(bag.get(id)||0));
+  const stonesFor = product => normalize([product.stone,product.name,...product.categories.flat()].join(' '));
+  const aliases = {
+    'Горный хрусталь': ['горный хрусталь','кварц прозрачный','прозрачный кварц'],
+    'Розовый кварц': ['розовый кварц','кварц розовый']
+  };
+  function choices() {
+    const query=normalize(byId('bead-search').value).trim();
+    const words=query.split(/\s+/).filter(Boolean);
+    const select=byId('bead-select');
+    const previous=select.value;
+    const available=beads.filter(p=>words.every(word=>normalize(stonesFor(p)+' '+p.size).includes(word)));
+    const unselected=available.filter(p=>!design.has(p.id));
+    select.innerHTML=unselected.length ? unselected.map(p=>option(p.name+' · '+price(p),p.id)).join('') :
+      option(available.length?'Все найденные уже в сочетании':'Нет совпадений','');
+    if(unselected.some(p=>p.id===previous)) select.value=previous;
+    return {available,unselected};
+  }
+  function calculate() {
+    const wrist=Number(byId('size').value);
+    const field=byId('allowance');
+    const allowance=field.value!=='' && field.validity.valid ? Number(field.value) : null;
+    const target=(wrist+(allowance ?? 0))*10;
+    const fitting=fittings.find(p=>p.id===byId('fitting').value);
+    const fittingSize=fitting ? beadSize(fitting) : 0;
+    const {sequence,length}=estimateBracelet([...design].map(id=>beadMap.get(id)),Math.max(1,target-(fittingSize || 0)));
+    const quantities=new Map();
+    for(const bead of sequence) quantities.set(bead.id,(quantities.get(bead.id)||0)+1);
+    if(fitting && sequence.length) quantities.set(fitting.id,1);
+    const shortages=[...quantities].filter(([id,qty])=>qty>remaining(id));
+    const total=sum([...quantities].map(([id,qty])=>inventory.get(id).price*qty));
+    return {wrist,target,sequence,length:length+(fittingSize || 0),quantities,shortages,total,fitting,valid:allowance!==null};
+  }
+  function render() {
+    const {wrist,target,sequence,length,quantities,shortages,total,fitting,valid}=calculate();
+    write('design',[...design]);
+    byId('measure').value=number.format(wrist)+' см';
+    const beadsLength=sum(sequence.map(bead=>bead.diameter));
+    const order=new Map([...design].map((id,index)=>[id,index]));
+    const arrangement=byId('arrangement').value;
+    const displayed=arrangement==='grouped' ? [...sequence].sort((a,b)=>order.get(a.id)-order.get(b.id)) : sequence;
+    byId('bracelet').innerHTML=drawBracelet(displayed,beadsLength);
+    byId('design-palette').innerHTML=[...design].map(id=>{
+      const product=beadMap.get(id);
+      return '<span class="palette-label">'+materialSwatch(product)+'<span>'+esc(product.stone || product.categories.find(parts=>parts[1])?.[1] || product.name)+'</span></span>';
+    }).join('');
+    byId('enlarge-design').disabled=!sequence.length;
+    byId('bracelet').setAttribute('aria-label',sequence.length ? 'Эскиз браслета из '+sequence.length+' бусин' : 'Эскиз пока пуст');
+    byId('design-count').textContent=sequence.length ? sequence.length+' бусин · '+money.format(total)+' · длина около '+number.format(length/10)+' см' : 'Выберите бусины, чтобы собрать эскиз';
+    byId('composition').innerHTML=[...quantities].map(([id,qty])=>{
+      const product=inventory.get(id);
+      return '<div class="design-line"><a href="'+productUrl(product)+'">'+(wholeBead(product)?materialSwatch(product):'')+'<span>'+esc(product.name)+'</span></a><strong>'+qty+' шт.</strong>'+ (id===fitting?.id?'':'<button class="button" type="button" data-remove="'+esc(id)+'" aria-label="Убрать '+esc(product.name)+'">×</button>')+'</div>';
+    }).join('');
+    const messages=[];
+    if(!valid) messages.push('Укажите припуск от 0 до 4 см с шагом в 0,5 см.');
+    if(sequence.length && Math.abs(length-target)>3) messages.push('Расчётная длина отличается от выбранной. Подберите другой размер бусин.');
+    if(fitting && !beadSize(fitting)) messages.push('Размер застёжки не указан в каталоге, её длина не учтена.');
+    if(shortages.length) messages.push('Не хватает с учётом корзины: '+shortages.map(([id,qty])=>inventory.get(id).name+' ('+remaining(id)+' из '+qty+' шт.)').join(', ')+'.');
+    if(!sequence.length) messages.push('Сначала подберите камни по дате или добавьте бусину из списка.');
+    byId('design-status').textContent=messages.join(' ');
+    byId('design-cart').setAttribute('aria-describedby','design-status');
+    byId('download-design').disabled=!valid||!sequence.length;
+    byId('clear-design').disabled=!design.size&&!fitting;
+  }
+  function recommend() {
+    const date=parseBirthDate(byId('birth').value);
+    byId('birth').setAttribute('aria-invalid',String(!date));
+    if(!date){
+      byId('suggestions').textContent='Введите существующую дату рождения в формате ДД.ММ.ГГГГ, например 15.04.1990.';
+      byId('birth').focus();
+      return;
+    }
+    const names=matchDate(date);
+    design.clear();
+    const unavailable=[];
+    const braceletMm=(Number(byId('size').value)+(Number(byId('allowance').value)||0))*10;
+    const hasEnough = p=>remaining(p.id)>=Math.ceil(braceletMm/(Math.max(1,names.length-1)*p.diameter));
+    for(const stone of names){
+      const terms=aliases[stone] || [normalize(stone)];
+      const alternatives=beads.filter(p=>terms.some(term=>stonesFor(p).includes(term)) && remaining(p.id)>0 && !design.has(p.id))
+        .sort((a,b)=>Number(hasEnough(b))-Number(hasEnough(a))||Math.abs(a.diameter-8)-Math.abs(b.diameter-8));
+      const available=alternatives[0];
+      if(available) design.add(available.id);
+      else unavailable.push(stone);
+    }
+    byId('suggestions').textContent='По дате: '+names.join(', ')+'.'+(unavailable.length?' Нет подходящих поштучных бусин: '+unavailable.join(', ')+'.':'')+
+      (design.size?' Эскиз обновлён.':' Попробуйте выбрать бусину вручную.');
+    byId('bead-result').textContent='';
+    choices();
+    render();
+  }
+  byId('date-form').onsubmit=event=>{event.preventDefault();recommend();};
+  byId('try-example').onclick=()=>{byId('birth').value='15.04.1990';recommend();};
+  byId('bead-search').oninput=()=>{
+    const {unselected}=choices();
+    byId('bead-result').textContent=unselected.length ? 'Подходящих позиций: '+unselected.length+'.' : 'Других бусин по этому запросу нет. Измените поиск.';
+  };
+  byId('birth').oninput=()=>byId('birth').removeAttribute('aria-invalid');
+  byId('size').oninput=render;
+  byId('arrangement').onchange=render;
+  const styleSelector=byId('bead-style');
+  styleSelector.value=read('bead-style','drilled')==='classic'?'classic':'drilled';
+  function applyBeadStyle() {
+    byId('bracelet').classList.toggle('drilled-beads',styleSelector.value==='drilled');
+  }
+  styleSelector.onchange=()=>{
+    write('bead-style',styleSelector.value);
+    applyBeadStyle();
+  };
+  applyBeadStyle();
+  byId('enlarge-design').onclick=()=>{
+    const board=byId('jewel-board').cloneNode(true);
+    board.removeAttribute('id');
+    board.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+    board.querySelectorAll('[aria-live]').forEach(node=>node.removeAttribute('aria-live'));
+    byId('design-large').replaceChildren(board);
+    byId('design-dialog').showModal();
+  };
+  byId('allowance').oninput=render;
+  byId('fitting').onchange=render;
+  byId('bead-form').onsubmit=event=>{
+    event.preventDefault();
+    const id=byId('bead-select').value;
+    const bead=beadMap.get(id);
+    const status=byId('bead-result');
+    if(!bead){
+      status.textContent='Выберите другую бусину. По текущему запросу добавить нечего.';
+      byId('bead-search').focus();
+      return;
+    }
+    if(design.size>=8){
+      status.textContent='В сочетании уже восемь видов. Уберите один из состава, чтобы добавить новый.';
+      return;
+    }
+    design.add(id);
+    status.textContent='Добавлено в эскиз: '+bead.name+'.';
+    choices();
+    render();
+  };
+  byId('composition').onclick=event=>{
+    const button=event.target.closest('[data-remove]');
+    if(button){design.delete(button.dataset.remove);choices();render();byId('add-bead').focus();}
+  };
+  byId('clear-design').onclick=()=>{
+    design.clear();byId('fitting').value='';byId('bead-result').textContent='Сочетание очищено.';choices();render();byId('bead-search').focus();
+  };
+  byId('design-cart').onclick=()=>{
+    const {quantities,shortages,sequence,valid}=calculate();
+    if(!valid||!sequence.length||shortages.length) {
+      const status=byId('design-status');
+      status.tabIndex=-1;
+      status.focus();
+      return;
+    }
+    for(const [id,qty] of quantities) changeBag(id,(bag.get(id)||0)+qty);
+    location.href=siteUrl('/personal/cart/');
+  };
+  byId('download-design').onclick=()=>{
+    const {wrist,length,quantities,total}=calculate();
+    const lines=['101 GEM — состав браслета','Обхват: '+number.format(wrist)+' см','Расчётная длина: '+number.format(length/10)+' см',...[...quantities].map(([id,qty])=>inventory.get(id).name+' — '+qty+' шт.'),'Итого: '+money.format(total)];
+    const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='101-gem-bracelet.txt';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  choices();render();
+  if(params.get('example')==='1' && !initial){
+    byId('birth').value='15.04.1990';
+    recommend();
+  }
+  if(initial && !beadMap.has(initial)) byId('design-status').textContent='Для этой позиции нет поштучной бусины с указанным размером. Выберите другую из списка.';
+}
+
+function route() {
+  if(path==='/') return home();
+  if(path==='/catalog') return catalog();
+  if(path==='/product' || products.some(p=>p.original && p.original.replace(/\/$/,'')===path)) return productPage();
+  if(path.startsWith('/catalog/')) {
+    const category=content.sections?.[path+'/'];
+    if(category) {
+      const isRoot=products.some(p=>p.categories.some(([group])=>group===category));
+      params.set(isRoot?'category':'q',category);
+      return catalog();
+    }
+  }
+  if(path==='/personal/cart') return cart();
+  if(path==='/checkout') return checkout();
+  if(path==='/constructor') return constructorPage();
+  if(path==='/look') {
+    const recent=readList('recent').map(id=>inventory.get(id)).filter(Boolean);
+    return page('Недавно смотрели',recent.length?'<div class="grid">'+recent.map(card).join('')+'</div>':'<p>Здесь появятся просмотренные товары.</p>'+btn('Открыть каталог','/catalog/',true));
+  }
+  if(path==='/novinki') {
+    const incoming = (content.new || []).map(url=>products.find(p=>p.original===url)).filter(Boolean);
+    return page('Новинки', (incoming.length?'<div class="grid">'+incoming.map(card).join('')+'</div>':'<p>Актуальные поступления доступны на действующем сайте.</p>')+btn('Все поступления',root+'/novinki/'));
+  }
+  if(path==='/otzyvy' && content.reviews?.length) return page('Отзывы покупателей','<div class="grid review-grid">'+content.reviews.map(([photo,label])=>'<a class="card" href="'+esc(photoUrl(photo))+'"><img loading="lazy" src="'+esc(photoUrl(photo))+'" alt="'+esc(label)+'"></a>').join('')+'</div>');
+  if(path==='/articles') return page('Все статьи магазина',articleTiles());
+  const entry=articleEntries.find(([slug])=>path==='/articles/'+slug);
+  if(entry) {
+    const article=content.articles?.[entry[0]];
+    const body=article?.body.length ? article.body.map(paragraph=>'<p>'+esc(paragraph)+'</p>').join('') : '<p>'+entry[2]+'</p><p class="notice">Текст статьи не загрузился. Обновите страницу, чтобы повторить попытку.</p>';
+    return page(entry[1],'<div class="prose">'+(article?.photo?'<img class="article-photo" src="'+esc(photoUrl(article.photo))+'" alt="">':'')+body+btn('К журналу','/articles/')+'</div>');
+  }
+  if(path==='/news') {
+    const news=Object.entries(content.news || {});
+    return page('Новости',news.length ? '<div class="article-list">'+news.map(([url,entry])=>
+      '<article class="article-tile"><h3><a href="'+esc(siteUrl(url))+'">'+esc(entry.title)+'</a></h3><p>'+esc(entry.body[0])+'</p>'+btn('Читать',url)+'</article>').join('')+'</div>' : '<p>Новости пока не загрузились.</p>');
+  }
+  const news=content.news?.[path+'/'];
+  if(news) return page(news.title,'<div class="prose">'+(news.photo?'<img class="article-photo" src="'+esc(siteUrl(news.photo))+'" alt="">':'')+
+    news.body.map(paragraph=>'<p>'+esc(paragraph)+'</p>').join('')+btn('К новостям','/news/')+'</div>');
+  const renderCopy=entries=>entries.map(([tag,value])=>{
+    const allowedTag=['h2','h3'].includes(tag)?tag:'p';
+    return '<'+allowedTag+'>'+esc(value)+'</'+allowedTag+'>';
+  }).join('');
+  if(path==='/dostavka-i-oplata') return page('Доставка и оплата','<div class="prose">'+renderCopy(content.delivery || [])+
+    '<p>По вопросам оплаты и доставки можно связаться с магазином.</p>'+btn('Позвонить в 101 GEM','tel:+79253933700',true)+'</div>');
+  if(path==='/o-nas') return page(editorial[path][0],editorial[path][1]+(content.about?.length?
+    '<section class="prose studio-story">'+renderCopy(content.about)+'</section>':''));
+  if(editorial[path]) return page(...editorial[path]);
+  return page('Страница не найдена',btn('На главную','/',true));
+}
+async function startStore() {
+  try {
+    const fetchOptional = async url => {
+      try {const response=await fetch(url);return response.ok ? await response.json() : {};} catch {return {};}
+    };
+    const [response, extra, photos]=await Promise.all([fetch(siteUrl('/catalog-data.json')),fetchOptional(siteUrl('/editorial.json')),fetchOptional(siteUrl('/photo-cache.json'))]);
+    content=extra;
+    photoCache=photos;
+    if(!response.ok) throw new Error('Catalog unavailable');
+    products=await response.json();
+    inventory=new Map(products.map(product=>[product.id,product]));
+    bag=new Map(readList('bag').filter(pair=>Array.isArray(pair)&&pair.length===2).filter(([id,qty])=>inventory.has(id)&&Number.isInteger(qty)&&qty>0).map(([id,qty])=>[id,Math.min(qty,Math.floor(inventory.get(id).stock))]).filter(([,qty])=>qty>0));
+    updateCount();
+    route();
+  } catch(error) {
+    console.error(error);
+    main.innerHTML='<div class="wrap"><h1>Не удалось загрузить каталог</h1><p>Попробуйте загрузить его снова.</p><button class="button primary" id="retry-store" type="button">Загрузить снова</button></div>';
+      byId('retry-store').onclick=startStore;
+  }
+}
+startStore();
