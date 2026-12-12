@@ -462,10 +462,35 @@ function beadPhotoStyle(product) {
   const [position,size]=hasCrop ? crop : ['50% 50%','300% auto'];
   return ';--catalog-bead-photo:url(&quot;'+esc(path)+'&quot;);--catalog-bead-position:'+position+';--catalog-bead-size:'+size;
 }
-function materialSwatch(product) {
+const beadMaterials = [
+  /аметист/, /агат.*голуб|голуб.*агат/, /хрустал|кварц.*прозрач|прозрач.*кварц/, /кварц.*розов|розов.*кварц/,
+  /лунн|селенит|адуляр/, /сердолик|карнеол|яшм.*красн/, /лазурит|содалит/, /малахит/,
+  /тигров|бычий глаз|соколиный глаз/, /гранат|рубин/, /амазонит|бирюз|хризоколл/, /лабрадор|обсидиан|гематит/,
+  /цитрин|янтарь|гелиодор/, /родонит|родохрозит|опал.*розов/, /нефрит|жадеит|авантюрин|хризопраз/, /флюорит|аквамарин/];
+const beadColorSamples = [
+  [/фиолет|сирен/,0], [/голуб/,1], [/прозрач/,2], [/розов/,3],
+  [/бел|молочн/,4], [/оранж|красн/,5], [/син/,6], [/бордо/,9],
+  [/бирюз/,10], [/черн|серый|серебр/,11], [/желт|золот/,12], [/зелен/,14]
+];
+const beadTextureCenters = [
+  [156,168],[469,169],[782,168],[1094,169],
+  [152,475],[468,475],[781,474],[1092,475],
+  [154,785],[469,785],[779,786],[1095,788],
+  [156,1091],[469,1091],[779,1091],[1093,1092]
+];
+function beadTextureStyle(product) {
+  const mineral=normalize(product.stone+' '+product.name);
+  const found=beadMaterials.findIndex(pattern=>pattern.test(mineral));
+  const sample=found>=0 ? found : (beadColorSamples.find(([pattern])=>pattern.test(normalize(product.color)))?.[1] ?? 11);
+  const centers=beadTextureCenters[sample];
+  const position=zoom=>centers.map(pixel=>((pixel/1254*zoom-.5)/(zoom-1)*100).toFixed(2)+'%').join(' ');
+  return ';--bead-texture-round:'+position(5.3)+';--bead-texture-shaped:'+position(7.2);
+}
+function materialSwatch(product, useNaturalTexture=false) {
   const {light,dark,type}=beadAppearance(product);
+  const texture=useNaturalTexture ? beadTextureStyle(product) : beadPhotoStyle(product);
   return '<span class="material-swatch" aria-hidden="true"><span class="bead bead-'+type+
-    '" style="--bead-light:'+light+';--bead-dark:'+dark+beadPhotoStyle(product)+'"></span></span>';
+    (useNaturalTexture?' bead-natural':'')+'" style="--bead-light:'+light+';--bead-dark:'+dark+texture+'"></span></span>';
 }
 function drawBracelet(sequence, length) {
   let offset=0;
@@ -474,9 +499,9 @@ function drawBracelet(sequence, length) {
     offset+=product.diameter;
     const {light,dark,type}=beadAppearance(product);
     const width=Math.min(21,Math.max(3,234*product.diameter/length));
-    return '<span class="bead bead-'+type+'" aria-hidden="true" style="--width:'+width+
+    return '<span class="bead bead-'+type+' bead-natural" aria-hidden="true" style="--width:'+width+
       '%;--x:'+(50+38*Math.cos(angle))+'%;--y:'+(50+38*Math.sin(angle))+
-      '%;--bead-light:'+light+';--bead-dark:'+dark+';--rotation:'+(angle+Math.PI/2)+'rad'+beadPhotoStyle(product)+'"></span>';
+      '%;--bead-light:'+light+';--bead-dark:'+dark+';--rotation:'+(angle+Math.PI/2)+'rad'+beadTextureStyle(product)+'"></span>';
   }).join('');
 }
 function estimateBracelet(items, targetMm) {
@@ -521,7 +546,7 @@ function constructorPage() {
         <div class="board-caption"><p id="design-count" aria-live="polite"></p><div id="design-palette" class="design-palette"></div></div>
       </div>
       <button type="button" id="preview-example" class="button">Показать пример браслета</button>
-      <p class="muted sketch-note">Фактура по фотографиям каталога. Форма и цвет на эскизе приблизительные.</p>
+      <p class="muted sketch-note">Фактура подобрана по типу минерала. Форма и оттенок конкретной бусины могут отличаться.</p>
       <button type="button" id="enlarge-design" class="button">Рассмотреть крупнее</button>
     </div>
     <div class="controls">
@@ -596,7 +621,7 @@ function constructorPage() {
     byId('bracelet').innerHTML=drawBracelet(displayed,beadsLength);
     byId('design-palette').innerHTML=[...design].map(id=>{
       const product=beadMap.get(id);
-      return '<span class="palette-label">'+materialSwatch(product)+'<span>'+esc(product.stone || product.categories.find(parts=>parts[1])?.[1] || product.name)+'</span></span>';
+      return '<span class="palette-label">'+materialSwatch(product,true)+'<span>'+esc(product.stone || product.categories.find(parts=>parts[1])?.[1] || product.name)+'</span></span>';
     }).join('');
     byId('preview-example').hidden=Boolean(sequence.length);
     byId('enlarge-design').disabled=!sequence.length;
@@ -604,7 +629,7 @@ function constructorPage() {
     byId('design-count').textContent=sequence.length ? sequence.length+' бусин · '+money.format(total)+' · длина около '+number.format(length/10)+' см' : 'Выберите бусины, чтобы собрать эскиз';
     byId('composition').innerHTML=[...quantities].map(([id,qty])=>{
       const product=inventory.get(id);
-      return '<div class="design-line"><a href="'+productUrl(product)+'">'+(wholeBead(product)?materialSwatch(product):'')+'<span>'+esc(product.name)+'</span></a><strong>'+qty+' шт.</strong>'+ (id===fitting?.id?'':'<button class="button" type="button" data-remove="'+esc(id)+'" aria-label="Убрать '+esc(product.name)+'">×</button>')+'</div>';
+      return '<div class="design-line"><a href="'+productUrl(product)+'">'+(wholeBead(product)?materialSwatch(product,true):'')+'<span>'+esc(product.name)+'</span></a><strong>'+qty+' шт.</strong>'+ (id===fitting?.id?'':'<button class="button" type="button" data-remove="'+esc(id)+'" aria-label="Убрать '+esc(product.name)+'">×</button>')+'</div>';
     }).join('');
     const messages=[];
     if(!valid) messages.push('Укажите припуск от 0 до 4 см с шагом в 0,5 см.');
