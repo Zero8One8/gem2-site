@@ -83,29 +83,28 @@ function home() {
   '<section class="feature"><div class="wrap split"><div><p class="eyebrow">МАГАЗИН-МУЗЕЙ</p><h2>Приходите знакомиться с камнями</h2><p>В Жуковском можно рассмотреть камни вживую, подобрать бусины и обсудить украшение на заказ.</p><div class="actions">'+btn('Адрес и часы работы','/o-nas/',true)+btn('Мастер-классы','/master-classes/')+'</div></div><img loading="lazy" src="'+esc(picture(sample('Изделия из камня')))+'" alt="Камень из каталога"></div></section>'+
   '<section class="wrap"><h2>Журнал о камнях</h2>'+articleTiles()+'<div class="journal-actions">'+btn('Все статьи магазина','/articles/')+'</div></section>';
   const scene = byId('home-bracelet');
+  const visual = scene.closest('.hero-visual');
   const replay = byId('replay-bracelet');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  if (!Element.prototype.animate) return;
   let autoplay;
-  const play = () => {
+  function play() {
     autoplay?.disconnect();
-    animateHomeBracelet(scene);
-  };
-  const syncMotion = () => {
-    replay.hidden = motion.matches || !Element.prototype.animate;
-    if (replay.hidden) {
-      for (const animation of scene.getAnimations({subtree:true})) animation.cancel();
-    }
-  };
-  syncMotion();
-  motion.addEventListener('change', syncMotion);
-  replay.addEventListener('click', play);
-  if (!replay.hidden) {
-    const card = scene.closest('.hero-visual');
-    const threshold = Math.min(.58, .8*innerHeight/card.offsetHeight);
+    animateHomeBracelet(scene,visual);
+  }
+  replay.hidden = false;
+  replay.addEventListener('click',play);
+  motion.addEventListener('change',()=>{
+    if (!motion.matches) return;
+    autoplay?.disconnect();
+    for (const animation of visual.getAnimations({subtree:true})) animation.cancel();
+  });
+  if (!motion.matches) {
+    const threshold = Math.min(.58,.8*innerHeight/visual.offsetHeight);
     autoplay = new IntersectionObserver(([entry]) => {
       if (entry.intersectionRatio>=threshold && !motion.matches) play();
     },{threshold});
-    autoplay.observe(card);
+    autoplay.observe(visual);
   }
 }
 function homeBracelet() {
@@ -196,8 +195,8 @@ function scatterHeroStones(stones, size) {
   }
   return bodies.map(body => body.track);
 }
-function animateHomeBracelet(scene) {
-  for (const animation of scene.getAnimations({subtree:true})) animation.cancel();
+function animateHomeBracelet(scene,card) {
+  for (const animation of card.getAnimations({subtree:true})) animation.cancel();
   const size = scene.clientWidth;
   const stones = [...scene.children];
   const tracks = scatterHeroStones(stones,size);
@@ -207,11 +206,19 @@ function animateHomeBracelet(scene) {
   const cameraEase = 'cubic-bezier(.45,0,.35,1)';
   scene.animate([
     {scale:'1',easing:cameraEase},
-    {scale:'.70',offset:.32},
-    {scale:'.70',offset:assemblyStart/duration,easing:cameraEase},
+    {scale:'.78',offset:.32},
+    {scale:'.78',offset:assemblyStart/duration,easing:cameraEase},
     {scale:'1',offset:.97},
     {scale:'1'}
   ],{duration,fill:'backwards'});
+  const artworkDuration = duration+570;
+  card.querySelector('.hero-artwork').animate([
+    {scale:'1.11',easing:cameraEase},
+    {scale:'1',offset:duration*.32/artworkDuration},
+    {scale:'1',offset:assemblyStart/artworkDuration,easing:cameraEase},
+    {scale:'1.13',offset:duration*.97/artworkDuration,easing:cameraEase},
+    {scale:'1'}
+  ],{duration:artworkDuration});
   stones.forEach((stone,index) => {
     const track = tracks[index];
     const first = track[0];
