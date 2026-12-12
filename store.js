@@ -105,8 +105,9 @@ function homeBracelet() {
     const y = 50+33*Math.sin(angle);
     return '<span class="hero-stone" data-texture="'+index+'" style="--x:'+x+'%;--y:'+y+'%"></span>';
   }).join('');
-  return '<div class="hero-scene"><div id="home-bracelet" role="img" aria-label="Браслет из натуральных камней">'+beads+
-    '</div><button id="replay-bracelet" class="button" type="button" hidden>Повторить сборку</button></div>';
+  return '<div class="hero-visual"><img class="hero-artwork" src="/gem2-site/hero-oak-mineral-ring.webp" width="1536" height="1024" alt="" fetchpriority="high">'+
+    '<div class="hero-scene"><div id="home-bracelet" role="img" aria-label="Браслет из натуральных камней">'+beads+
+    '</div><button id="replay-bracelet" class="button" type="button" hidden>Повторить сборку</button></div></div>';
 }
 function scatterHeroStones(stones, size) {
   const bodies = stones.map((stone,index) => {
