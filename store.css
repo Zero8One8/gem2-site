@@ -110,6 +110,7 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
   border-radius:clamp(9px,1.5vw,20px);
   background:#d8b180;
 }
+.hero-camera {position:relative;transform-origin:50% 50%}
 .hero-visual .hero-artwork {
   display:block;
   width:100%;

@@ -115,9 +115,9 @@ function homeBracelet() {
     const y = 50+33*Math.sin(angle);
     return '<span class="hero-stone" data-texture="'+index+'" style="--x:'+x+'%;--y:'+y+'%"></span>';
   }).join('');
-  return '<div class="hero-visual"><img class="hero-artwork" src="/gem2-site/hero-oak-mineral-ring.webp" width="1536" height="1024" alt="" fetchpriority="high">'+
+  return '<div class="hero-visual"><div class="hero-camera"><img class="hero-artwork" src="/gem2-site/hero-oak-mineral-ring.webp" width="1536" height="1024" alt="" fetchpriority="high">'+
     '<div class="hero-scene"><div id="home-bracelet" role="img" aria-label="Браслет из натуральных камней">'+beads+
-    '</div><button id="replay-bracelet" class="button" type="button" hidden>Повторить сборку</button></div></div>';
+    '</div></div></div><button id="replay-bracelet" class="button" type="button" hidden>Повторить сборку</button></div>';
 }
 function scatterHeroStones(stones, size) {
   const bodies = stones.map((stone,index) => {
@@ -204,21 +204,15 @@ function animateHomeBracelet(scene,card) {
   const duration = 5250;
   const assemblyStart = 3390;
   const cameraEase = 'cubic-bezier(.45,0,.35,1)';
-  scene.animate([
-    {scale:'1',easing:cameraEase},
-    {scale:'.78',offset:.32},
-    {scale:'.78',offset:assemblyStart/duration,easing:cameraEase},
-    {scale:'1',offset:.97},
-    {scale:'1'}
-  ],{duration,fill:'backwards'});
-  const artworkDuration = duration+570;
-  card.querySelector('.hero-artwork').animate([
-    {scale:'1.11',easing:cameraEase},
-    {scale:'1',offset:duration*.32/artworkDuration},
-    {scale:'1',offset:assemblyStart/artworkDuration,easing:cameraEase},
-    {scale:'1.13',offset:duration*.97/artworkDuration,easing:cameraEase},
-    {scale:'1'}
-  ],{duration:artworkDuration});
+  const cameraDuration = 6600;
+  card.querySelector('.hero-camera').animate([
+    {transform:'scale(1.26)',easing:cameraEase},
+    {transform:'scale(1)',offset:1750/cameraDuration},
+    {transform:'scale(1)',offset:assemblyStart/cameraDuration,easing:cameraEase},
+    {transform:'scale(1.28)',offset:5100/cameraDuration},
+    {transform:'scale(1.28)',offset:5720/cameraDuration,easing:cameraEase},
+    {transform:'scale(1)'}
+  ],{duration:cameraDuration,fill:'backwards'});
   stones.forEach((stone,index) => {
     const track = tracks[index];
     const first = track[0];
