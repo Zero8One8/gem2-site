@@ -44,6 +44,14 @@ let products = [];
 let content = {};
 let inventory;
 let bag;
+function readBag() {
+  const entries=readList('bag')
+    .filter(pair=>Array.isArray(pair)&&pair.length===2)
+    .filter(([id,qty])=>inventory.has(id)&&Number.isInteger(qty)&&qty>0)
+    .map(([id,qty])=>[id,Math.min(qty,Math.floor(inventory.get(id).stock))])
+    .filter(([,qty])=>qty>0);
+  return new Map(entries);
+}
 function updateCount() {
   byId('bag-count').textContent = [...bag.values()].reduce((sum, qty) => sum + qty, 0);
 }
@@ -74,39 +82,153 @@ function home() {
   '<section class="wrap"><p class="eyebrow">ИЗ КАТАЛОГА</p><h2>В наличии по выгрузке</h2><div class="grid">'+categories.map(category=>sample(category)).filter(Boolean).map(card).join('')+'</div></section>'+
   '<section class="feature"><div class="wrap split"><div><p class="eyebrow">МАГАЗИН-МУЗЕЙ</p><h2>Приходите знакомиться с камнями</h2><p>В Жуковском можно рассмотреть камни вживую, подобрать бусины и обсудить украшение на заказ.</p><div class="actions">'+btn('Адрес и часы работы','/o-nas/',true)+btn('Мастер-классы','/master-classes/')+'</div></div><img loading="lazy" src="'+esc(picture(sample('Изделия из камня')))+'" alt="Камень из каталога"></div></section>'+
   '<section class="wrap"><h2>Журнал о камнях</h2>'+articleTiles()+'<div class="journal-actions">'+btn('Все статьи магазина','/articles/')+'</div></section>';
-  animateHomeBracelet(byId('home-bracelet'));
+  const scene = byId('home-bracelet');
+  const replay = byId('replay-bracelet');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const play = () => animateHomeBracelet(scene);
+  const syncMotion = () => {
+    replay.hidden = motion.matches || !Element.prototype.animate;
+    if (replay.hidden) {
+      for (const animation of scene.getAnimations({subtree:true})) animation.cancel();
+    }
+  };
+  syncMotion();
+  motion.addEventListener('change', syncMotion);
+  replay.addEventListener('click', play);
+  if (!replay.hidden) play();
 }
 function homeBracelet() {
-  const count=16;
-  const beads=Array.from({length:count},(_,index)=>{
-    const angle=(index/count)*2*Math.PI-Math.PI/2;
-    const x=50+35*Math.cos(angle);
-    const y=50+32*Math.sin(angle);
-    return '<span class="hero-stone" style="--x:'+x+'%;--y:'+y+'%;--texture:'+((index%4)*100/3)+'%"></span>';
+  const count = 22;
+  const beads = Array.from({length:count}, (_,index) => {
+    const angle = index/count*2*Math.PI-Math.PI/2;
+    const x = 50+36*Math.cos(angle);
+    const y = 50+33*Math.sin(angle);
+    return '<span class="hero-stone" data-texture="'+index+'" style="--x:'+x+'%;--y:'+y+'%"></span>';
   }).join('');
-  return '<div class="hero-scene"><div id="home-bracelet" role="img" aria-label="Браслет из натуральных камней">'+beads+'</div></div>';
+  return '<div class="hero-scene"><div id="home-bracelet" role="img" aria-label="Браслет из натуральных камней">'+beads+
+    '</div><button id="replay-bracelet" class="button" type="button" hidden>Повторить сборку</button></div>';
+}
+function scatterHeroStones(stones, size) {
+  const bodies = stones.map((stone,index) => {
+    const direction = index*2.399963+Math.random()*.5;
+    const speed = .005+Math.random()*.011;
+    return {
+      landingFrame:35+index*2+Math.floor(Math.random()*18),
+      x:.5+(Math.random()-.5)*.22,
+      y:.51+(Math.random()-.5)*.12,
+      vx:Math.cos(direction)*speed,
+      vy:Math.sin(direction)*speed,
+      radius:stone.offsetWidth/(2*size)+.0025,
+      angle:(Math.random()-.5)*240,
+      bounce:0,
+      track:[]
+    };
+  });
+  const endFrame = 158;
+  for (let step=0;step<=endFrame;step++) {
+    const active = bodies.filter(body => body.landingFrame<=step);
+    for (const body of active) {
+      body.x += body.vx;
+      body.y += body.vy;
+      body.angle += (body.vx+body.vy)*370;
+      body.vx *= .944;
+      body.vy *= .944;
+      body.bounce *= .79;
+    }
+    // Separate contacting circles, then transfer momentum along the contact normal.
+    const passes = step===endFrame ? 26 : 5;
+    for (let pass=0;pass<passes;pass++) {
+      for (let i=0;i<active.length;i++) {
+        const a = active[i];
+        for (let j=i+1;j<active.length;j++) {
+          const b = active[j];
+          const dx = b.x-a.x;
+          const dy = b.y-a.y;
+          const distance = Math.hypot(dx,dy);
+          const overlap = a.radius+b.radius-distance;
+          if (overlap<=0) continue;
+          const nx = distance ? dx/distance : 1;
+          const ny = distance ? dy/distance : 0;
+          a.x -= nx*overlap/2;
+          a.y -= ny*overlap/2;
+          b.x += nx*overlap/2;
+          b.y += ny*overlap/2;
+          const approach = (a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+          if (approach<=0) continue;
+          const impulse = approach*.81;
+          a.vx -= nx*impulse;
+          a.vy -= ny*impulse;
+          b.vx += nx*impulse;
+          b.vy += ny*impulse;
+          a.bounce = Math.max(a.bounce,Math.min(.028,approach*1.45));
+          b.bounce = Math.max(b.bounce,Math.min(.028,approach*1.45));
+        }
+      }
+      for (const body of active) {
+        const min = body.radius+.035;
+        const max = 1-min;
+        if (body.x<min || body.x>max) body.vx *= -.5;
+        if (body.y<min || body.y>max) body.vy *= -.5;
+        body.x = Math.max(min,Math.min(max,body.x));
+        body.y = Math.max(min,Math.min(max,body.y));
+      }
+    }
+    for (const body of active) {
+      if (step===body.landingFrame || step%2===0 || step===endFrame) {
+        const elapsed = step-body.landingFrame;
+        const landingBounce = elapsed<17 ? Math.sin(elapsed/17*Math.PI)**2*.043 : 0;
+        const lift = step===endFrame ? 0 : Math.max(landingBounce,body.bounce);
+        body.track.push({step,x:body.x,y:body.y-lift,angle:body.angle});
+      }
+    }
+  }
+  return bodies.map(body => body.track);
 }
 function animateHomeBracelet(scene) {
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  if(motion.matches || !Element.prototype.animate) return;
-  const size=scene.clientWidth;
-  if(!size) return;
-  const animations=[...scene.children].map((stone,index)=>{
-    const angle=index*2.399963;
-    const startX=size*(.5+.255*Math.cos(angle));
-    const startY=size*(.73+.14*Math.sin(angle));
-    const dx=startX-stone.offsetLeft;
-    const dy=startY-stone.offsetTop;
-    const turn=index%2 ? 110 : -110;
-    return stone.animate([
-      {translate:dx+'px '+dy+'px',rotate:turn+'deg'},
-      {translate:(dx*.43)+'px '+(dy*.45-size*.095)+'px',rotate:(turn*.4)+'deg',offset:.52},
-      {translate:'0 0',rotate:'0deg'}
-    ],{duration:760,delay:110+index*65,easing:'cubic-bezier(.22,.64,.28,1)',fill:'backwards'});
+  for (const animation of scene.getAnimations({subtree:true})) animation.cancel();
+  const size = scene.clientWidth;
+  const stones = [...scene.children];
+  const tracks = scatterHeroStones(stones,size);
+  const frameMs = 1000/52;
+  const duration = 5250;
+  const assemblyStart = 3390;
+  const cameraEase = 'cubic-bezier(.45,0,.35,1)';
+  scene.animate([
+    {scale:'1',easing:cameraEase},
+    {scale:'.78',offset:.32},
+    {scale:'.78',offset:assemblyStart/duration,easing:cameraEase},
+    {scale:'1',offset:.97},
+    {scale:'1'}
+  ],{duration,fill:'backwards'});
+  stones.forEach((stone,index) => {
+    const track = tracks[index];
+    const first = track[0];
+    const last = track.at(-1);
+    const impact = first.step*frameMs;
+    const entryX = first.x+(Math.random()-.5)*.24;
+    const move = assemblyStart+Math.random()*220;
+    const arrive = move+1200+Math.random()*270;
+    const left = stone.offsetLeft/size;
+    const top = stone.offsetTop/size;
+    const frame = (time,x,y,angle,easing='linear',opacity=1) => ({
+      offset:time/duration,
+      translate:'calc(-50% + '+(x-left)*size+'px) calc(-50% + '+(y-top)*size+'px)',
+      rotate:angle+'deg',
+      opacity,
+      easing
+    });
+    const entry = -.15;
+    stone.animate([
+      frame(0,entryX,entry,first.angle-150,'linear',0),
+      frame(impact-625,entryX,entry,first.angle-150,'cubic-bezier(.45,.05,.85,.6)',0),
+      frame(impact-465,entryX,-.055,first.angle-112,'cubic-bezier(.52,.05,.9,.57)'),
+      ...track.map(({step,x,y,angle})=>frame(step*frameMs,x,y,angle)),
+      frame(move,last.x,last.y,last.angle,'cubic-bezier(.36,0,.69,.53)'),
+      frame(move+(arrive-move)*.56,(last.x+left)*.5,(last.y+top)*.5-.03,last.angle*.34,'cubic-bezier(.29,.42,.59,1)'),
+      {offset:arrive/duration,translate:'-50% -50%',rotate:'0deg',opacity:1},
+      {offset:1,translate:'-50% -50%',rotate:'0deg',opacity:1}
+    ],{duration,fill:'backwards'});
   });
-  motion.addEventListener('change',()=>{
-    for(const animation of animations) animation.cancel();
-  },{once:true});
 }
 function unique(values) {
   return [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
@@ -187,8 +309,18 @@ function cart() {
 }
 function checkout() {
   if (!bag.size) return page('Оформление','<p>Сначала добавьте товары в корзину.</p>'+btn('Смотреть каталог','/catalog/',true));
-  page('Оформление','<p class="notice">Демонстрационное оформление. Данные не отправляются, оплата не списывается.</p><div class="split detail"><form class="form" id="checkout"><label>Имя<input name="name" autocomplete="given-name" required></label><label>Телефон<input type="tel" name="phone" autocomplete="tel" required></label><label>Получение<select name="delivery" id="method"><option value="pickup">Самовывоз · Жуковский, Гастелло, 1</option><option value="ship">Доставка</option></select></label><label id="address-label" hidden>Город и адрес<input id="address" name="address" autocomplete="street-address"></label><button class="button primary">Проверить заказ</button><p role="status" id="checkout-result"></p></form><div><h2>Ваш заказ</h2>'+[...bag].map(([id,qty])=>'<p>'+esc(inventory.get(id).name)+' × '+qty+'</p>').join('')+'<strong>Товары: '+money.format([...bag].reduce((sum,[id,qty])=>sum+inventory.get(id).price*qty,0))+'</strong></div></div>');
-  byId('method').onchange = () => {const ship = byId('method').value==='ship';byId('address-label').hidden=!ship;byId('address').required=ship;};
+  const submittedItems=[...bag].map(([id,quantity])=>({id,quantity}));
+  page('Оформление','<p class="notice">Демонстрационное оформление. Данные не отправляются, оплата не списывается.</p><div class="split detail"><form class="form" id="checkout"><label>Имя<input name="name" autocomplete="given-name" required></label><label>Телефон<input type="tel" name="phone" autocomplete="tel" required></label><label>Получение<select name="delivery" id="method"><option value="pickup">Самовывоз · Жуковский, Гастелло, 1</option><option value="ship">Доставка</option></select></label><label id="address-label" hidden>Город и адрес<input id="address" name="address" autocomplete="street-address" disabled></label><button class="button primary">Проверить заказ</button><p role="status" id="checkout-result"></p></form><div><h2>Ваш заказ</h2>'+[...bag].map(([id,qty])=>'<p>'+esc(inventory.get(id).name)+' × '+qty+'</p>').join('')+'<strong>Товары: '+money.format([...bag].reduce((sum,[id,qty])=>sum+inventory.get(id).price*qty,0))+'</strong></div></div>');
+  const method=byId('method');
+  const address=byId('address');
+  function syncAddress() {
+    const ship=method.value==='ship';
+    byId('address-label').hidden=!ship;
+    address.disabled=!ship;
+    address.required=ship;
+  }
+  method.onchange=syncAddress;
+  syncAddress();
   const localCrm=false;
   let requestId;
   byId('checkout').onsubmit = async event => {
@@ -212,10 +344,18 @@ function checkout() {
       const fields=Object.fromEntries(new FormData(form));
       const response=await fetch('/api/crm/orders',{
         method:'POST',headers:{'Content-Type':'application/json','X-Gem-CRM':'1'},
-        body:JSON.stringify({...fields,request_id:requestId,items:[...bag].map(([id,quantity])=>({id,quantity}))})
+        body:JSON.stringify({...fields,request_id:requestId,items:submittedItems})
       });
       const saved=await response.json();
       if(!response.ok) throw new Error(saved.error);
+      bag=readBag();
+      for(const {id,quantity} of submittedItems) {
+        const remaining=(bag.get(id)||0)-quantity;
+        if(remaining>0) bag.set(id,remaining);
+        else bag.delete(id);
+      }
+      write('bag',[...bag]);
+      updateCount();
       result.innerHTML='Тестовый заказ №'+Number(saved.id)+' сохранён в локальной CRM. '+btn('Открыть CRM','/crm/');
       for(const field of form.querySelectorAll('input,select')) field.disabled=true;
       return;
@@ -353,12 +493,17 @@ function constructorPage() {
   <p class="muted">Выберите бусины из каталога или начните с подбора по дате рождения.</p>
   <div class="studio split">
     <div class="stage" id="design-preview" tabindex="-1">
+      <fieldset class="preview-style" id="bead-style">
+        <legend>Вид браслета</legend>
+        <label><input type="radio" name="bead-style" value="drilled"><span>Круглые бусины</span></label>
+        <label><input type="radio" name="bead-style" value="classic"><span>Прежний эскиз</span></label>
+      </fieldset>
       <div class="jewel-board" id="jewel-board">
         <div class="board-brand" aria-hidden="true">101 <span>GEM</span></div>
         <div class="bracelet" id="bracelet" role="img" aria-label="Эскиз браслета"></div>
         <div class="board-caption"><p id="design-count" aria-live="polite"></p><div id="design-palette" class="design-palette"></div></div>
       </div>
-      <label class="preview-style">Вид браслета<select id="bead-style"><option value="drilled">Круглые бусины</option><option value="classic">Прежний эскиз</option></select></label>
+      <button type="button" id="preview-example" class="button">Показать пример браслета</button>
       <p class="muted sketch-note">Цвет и форма бусин показаны приблизительно.</p>
       <button type="button" id="enlarge-design" class="button">Рассмотреть крупнее</button>
     </div>
@@ -436,6 +581,7 @@ function constructorPage() {
       const product=beadMap.get(id);
       return '<span class="palette-label">'+materialSwatch(product)+'<span>'+esc(product.stone || product.categories.find(parts=>parts[1])?.[1] || product.name)+'</span></span>';
     }).join('');
+    byId('preview-example').hidden=Boolean(sequence.length);
     byId('enlarge-design').disabled=!sequence.length;
     byId('bracelet').setAttribute('aria-label',sequence.length ? 'Эскиз браслета из '+sequence.length+' бусин' : 'Эскиз пока пуст');
     byId('design-count').textContent=sequence.length ? sequence.length+' бусин · '+money.format(total)+' · длина около '+number.format(length/10)+' см' : 'Выберите бусины, чтобы собрать эскиз';
@@ -482,7 +628,15 @@ function constructorPage() {
     render();
   }
   byId('date-form').onsubmit=event=>{event.preventDefault();recommend();};
-  byId('try-example').onclick=()=>{byId('birth').value='15.04.1990';recommend();};
+  function showExample() {
+    byId('birth').value='15.04.1990';
+    recommend();
+  }
+  byId('try-example').onclick=showExample;
+  byId('preview-example').onclick=()=>{
+    showExample();
+    byId('bead-style').querySelector(':checked').focus();
+  };
   byId('bead-search').oninput=()=>{
     const {unselected}=choices();
     byId('bead-result').textContent=unselected.length ? 'Подходящих позиций: '+unselected.length+'.' : 'Других бусин по этому запросу нет. Измените поиск.';
@@ -491,14 +645,14 @@ function constructorPage() {
   byId('size').oninput=render;
   byId('arrangement').onchange=render;
   const styleSelector=byId('bead-style');
-  styleSelector.value=read('bead-style','drilled')==='classic'?'classic':'drilled';
+  const savedStyle=read('bead-style','drilled')==='classic'?'classic':'drilled';
+  styleSelector.querySelector('[value="'+savedStyle+'"]').checked=true;
   function applyBeadStyle() {
-    byId('bracelet').classList.toggle('drilled-beads',styleSelector.value==='drilled');
+    const style=styleSelector.querySelector(':checked').value;
+    byId('bracelet').classList.toggle('drilled-beads',style==='drilled');
+    return style;
   }
-  styleSelector.onchange=()=>{
-    write('bead-style',styleSelector.value);
-    applyBeadStyle();
-  };
+  styleSelector.onchange=()=>write('bead-style',applyBeadStyle());
   applyBeadStyle();
   byId('enlarge-design').onclick=()=>{
     const board=byId('jewel-board').cloneNode(true);
@@ -623,7 +777,7 @@ async function startStore() {
     if(!response.ok) throw new Error('Catalog unavailable');
     products=await response.json();
     inventory=new Map(products.map(product=>[product.id,product]));
-    bag=new Map(readList('bag').filter(pair=>Array.isArray(pair)&&pair.length===2).filter(([id,qty])=>inventory.has(id)&&Number.isInteger(qty)&&qty>0).map(([id,qty])=>[id,Math.min(qty,Math.floor(inventory.get(id).stock))]).filter(([,qty])=>qty>0));
+    bag=readBag();
     updateCount();
     route();
   } catch(error) {
