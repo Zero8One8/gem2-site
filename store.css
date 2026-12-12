@@ -202,3 +202,30 @@ table :is(th,td) {border:1px solid var(--surface-outline)}
 @media(max-width:480px) {
   .cart-row {padding-inline:7px}
 }
+
+
+.journal-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.journal-controls {display:flex;gap:6px;flex-shrink:0}
+.journal-controls .button {min-width:44px;padding:0;font-size:27px;line-height:1;border-color:var(--surface-outline)}
+.journal-controls button[aria-disabled="true"] {opacity:.45;cursor:default}
+.journal-carousel {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:calc((100% - 32px) / 2.25);
+  gap:16px;
+  overflow-x:auto;
+  overscroll-behavior-inline:contain;
+  scroll-snap-type:x mandatory;
+  scroll-behavior:smooth;
+  padding:2px 0 12px;
+}
+.journal-carousel .article-tile {min-width:0;scroll-snap-align:start}
+.journal-carousel .article-tile:last-child {scroll-snap-align:end}
+.journal-carousel :focus-visible {outline-offset:-2px}
+@media(max-width:600px) {
+  .journal-carousel {grid-auto-columns:86%}
+  .journal-heading h2 {font-size:clamp(29px,6vw,42px)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .journal-carousel {scroll-behavior:auto}
+}

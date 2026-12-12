@@ -81,7 +81,12 @@ function home() {
   }).join('')+'</div></section>'+
   '<section class="wrap"><p class="eyebrow">ИЗ КАТАЛОГА</p><h2>В наличии по выгрузке</h2><div class="grid">'+categories.map(category=>sample(category)).filter(Boolean).map(card).join('')+'</div></section>'+
   '<section class="feature"><div class="wrap split"><div><p class="eyebrow">МАГАЗИН-МУЗЕЙ</p><h2>Приходите знакомиться с камнями</h2><p>В Жуковском можно рассмотреть камни вживую, подобрать бусины и обсудить украшение на заказ.</p><div class="actions">'+btn('Адрес и часы работы','/o-nas/',true)+btn('Мастер-классы','/master-classes/')+'</div></div><img loading="lazy" src="'+esc(picture(sample('Изделия из камня')))+'" alt="Камень из каталога"></div></section>'+
-  '<section class="wrap"><h2>Журнал о камнях</h2>'+articleTiles()+'<div class="journal-actions">'+btn('Все статьи магазина','/articles/')+'</div></section>';
+  '<section class="wrap" aria-labelledby="journal-title"><div class="journal-heading"><h2 id="journal-title">Журнал о камнях</h2>'+
+  '<div class="journal-controls"><button class="button" type="button" id="journal-prev" aria-label="Предыдущая статья" aria-controls="journal-track"><span aria-hidden="true">‹</span></button>'+
+  '<button class="button" type="button" id="journal-next" aria-label="Следующая статья" aria-controls="journal-track"><span aria-hidden="true">›</span></button></div></div>'+
+  '<div class="journal-carousel" id="journal-track" role="group" aria-label="Карточки статей" tabindex="0">'+articleTiles()+'</div>'+
+  '<div class="journal-actions">'+btn('Все статьи магазина','/articles/')+'</div></section>';
+  setupJournalCarousel();
   const scene = byId('home-bracelet');
   const visual = scene.closest('.hero-visual');
   const replay = byId('replay-bracelet');
@@ -384,7 +389,33 @@ const articleEntries = [
   ['cherepakhovyy-agat-turitella','Черепаховый агат Турителла','О камне, в рисунке которого сохранились следы древних раковин.','/product-5.webp']
 ];
 function articleTiles() {
-  return '<div class="article-list">'+articleEntries.map(([slug,title,summary,image])=>'<article class="article-tile"><a href="/gem2-site/articles/'+slug+'/"><img src="'+esc(content.articles?.[slug]?.photo ? photoUrl(content.articles[slug].photo) : image)+'" alt="" loading="lazy"><h3>'+title+'</h3></a><p>'+summary+'</p><a href="/gem2-site/articles/'+slug+'/">Читать</a></article>').join('')+'</div>';
+  return articleEntries.map(([slug,title,summary,image])=>'<article class="article-tile"><a href="/gem2-site/articles/'+slug+'/"><img src="'+esc(content.articles?.[slug]?.photo ? photoUrl(content.articles[slug].photo) : image)+'" alt="" loading="lazy"><h3>'+title+'</h3></a><p>'+summary+'</p><a href="/gem2-site/articles/'+slug+'/">Читать</a></article>').join('');
+}
+function setupJournalCarousel() {
+  const track=byId('journal-track');
+  const previous=byId('journal-prev');
+  const next=byId('journal-next');
+  function update() {
+    previous.setAttribute('aria-disabled',String(track.scrollLeft<=1));
+    next.setAttribute('aria-disabled',String(track.scrollLeft+track.clientWidth>=track.scrollWidth-1));
+  }
+  function step(direction) {
+    const button=direction<0 ? previous : next;
+    if(button.getAttribute('aria-disabled')==='true') return;
+    const gap=parseFloat(getComputedStyle(track).columnGap);
+    const width=track.firstElementChild.getBoundingClientRect().width;
+    track.scrollBy({left:direction*(width+gap)});
+  }
+  previous.addEventListener('click',()=>step(-1));
+  next.addEventListener('click',()=>step(1));
+  track.addEventListener('keydown',event=>{
+    if(event.target!==track || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    step(event.key==='ArrowLeft'?-1:1);
+  });
+  track.addEventListener('scroll',update,{passive:true});
+  new ResizeObserver(update).observe(track);
+  update();
 }
 const editorial = {
   '/o-nas':['Магазин-музей','<div class="split"><div><p>Магазин-музей 101 GEM находится в Жуковском. Здесь можно рассмотреть камни, выбрать бусины поштучно и обсудить украшение на заказ.</p><h2>Как нас найти</h2><p>Жуковский, ул. Гастелло, 1<br>Пн–пт 10:00–18:00 · сб–вс по звонку</p><p><a href="tel:+79253933700">+7 (925) 393-37-00</a><br><a href="tel:+74993933700">+7 (499) 393-37-00</a></p><div class="actions">'+btn('Посмотреть на карте','https://yandex.ru/maps/?text='+encodeURIComponent('Жуковский, улица Гастелло, 1'),true)+btn('Мастер-классы','/master-classes/')+'</div></div><img src="/gem2-site/product-5.webp" alt="Друза аметиста"></div>'],
@@ -795,7 +826,7 @@ function route() {
     return page('Новинки', (incoming.length?'<div class="grid">'+incoming.map(card).join('')+'</div>':'<p>Актуальные поступления доступны на действующем сайте.</p>')+btn('Все поступления',root+'/novinki/'));
   }
   if(path==='/otzyvy' && content.reviews?.length) return page('Отзывы покупателей','<div class="grid review-grid">'+content.reviews.map(([photo,label])=>'<a class="card" href="'+esc(photoUrl(photo))+'"><img loading="lazy" src="'+esc(photoUrl(photo))+'" alt="'+esc(label)+'"></a>').join('')+'</div>');
-  if(path==='/articles') return page('Все статьи магазина',articleTiles());
+  if(path==='/articles') return page('Все статьи магазина','<div class="article-list">'+articleTiles()+'</div>');
   const entry=articleEntries.find(([slug])=>path==='/articles/'+slug);
   if(entry) {
     const article=content.articles?.[entry[0]];
