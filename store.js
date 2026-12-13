@@ -773,7 +773,8 @@ function claspSVG(fitting,parts,radius,scale,gap){
 function ringLayout(items,fitting,length){
   if(items.length<2)return null;
   const radii=items.map(p=>p.diameter/2);
-  const parts=claspParts(fitting,length);
+  // Compact only the illustration, including the gap between end beads.
+  const parts=claspParts(fitting,length).map(part=>({...part,length:part.length*0.58}));
   const spans=radii.slice(1).map((r,i)=>r+radii[i]);
   const gapSpans=parts.map(part=>part.length);
   const closure=parts.length?[radii[0],...gapSpans,radii.at(-1)]:[radii[0]+radii.at(-1)];
