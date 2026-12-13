@@ -708,34 +708,101 @@ async function lightBeads(root){
   }
 }
 
-// Solve the common ring radius using distances between touching centres.
-function ringLayout(items){
-  if(items.length<3)return null;
+// Proportions from the component sizes and photographs in the store catalog.
+const clasps={
+  '2603':{pieces:['bail'],tone:'bronze',note:'Замок предназначен для подвесок. Уточните у мастера, подходит ли он для браслета.'},
+  '2607':{pieces:['hook','heart','hook'],center:18},
+  '2608':{pieces:['hook','heart','hook'],center:17,tone:'black'},
+  '2609':{pieces:['hook','oval','hook'],center:30},
+  '2613':{pieces:['chain'],rows:2},
+  '2615':{pieces:['chain'],rows:3},
+  '2625':{pieces:['ring','hook'],center:14,tone:'steel'},
+  '2626':{pieces:['hook','ring','hook'],center:17}
+};
+function claspParts(fitting,length){
+  if(!fitting)return [];
+  const model=clasps[fitting.id]||{pieces:['hook']};
+  const angles=model.pieces.length;
+  if(model.rows){
+    const links=Math.max(1,Math.round(length/4));
+    return Array.from({length:links},(_,i)=>({kind:i===0?'start':i===links-1?'end':'link',length:length/links,rows:model.rows}));
+  }
+  return model.pieces.map(kind=>({kind,length:angles===1?length:kind==='hook'?(length-model.center)/(angles-1):model.center}));
+}
+function metalPart({kind,rows}){
+  const eye='<circle cx="9" cy="0" r="7"/>';
+  const hook='<path d="M17 0Q19 -12 31 -13L64 -28C89 -35 105 -5 90 14Q76 34 55 24L31 13Q20 12 17 0Z M41 -17L78 -25 M44 -16l-6 -14" />'+eye;
+  switch(kind){
+    case 'ring':return '<circle cx="50" cy="0" r="43"/>';
+    case 'oval':return '<ellipse cx="50" cy="0" rx="46" ry="25"/>';
+    case 'heart':return '<path d="M50 35C38 23 5 4 6 -16C7 -41 35 -45 50 -25C65 -45 93 -41 94 -16C95 4 62 23 50 35Z"/>';
+    case 'bail':return eye+'<path d="M17 0L35 -10L87 -19Q104 -9 87 0L35 7L81 18L96 11M30 -5L34 12"/>';
+    case 'link':return '<ellipse cx="50" cy="0" rx="54" ry="25"/>';
+    case 'start':case 'end':{
+      const half=(rows-1)*35;
+      return '<path d="M50 '+(-half)+'V'+half+'M0 0H100"/>'+Array.from({length:rows},(_,i)=>'<circle cx="50" cy="'+(i*70-half)+'" r="17"/>').join('');
+    }
+    default:return hook;
+  }
+}
+function claspSVG(fitting,parts,radius,scale,gap){
+  const colors={
+    bronze:['#472912','#bc8545','#ffedaf','#986028'],
+    black:['#08080a','#484450','#bebbc5','#272332'],
+    steel:['#403e3b','#adaea8','#fffde9','#797e81'],
+    silver:['#393a43','#c5cbd5','#fff','#77808c']
+  }[clasps[fitting.id]?.tone||'silver'];
+  const distance=radius*scale;
+  let angle=-gap/2;
+  const markup=parts.map((part,i)=>{
+    const turn=2*Math.asin(part.length/(2*radius));
+    const mid=angle+turn/2;
+    angle+=turn;
+    const x=50+distance*Math.sin(mid)*Math.cos(turn/2);
+    const y=50-distance*Math.cos(mid)*Math.cos(turn/2);
+    const size=part.length*scale/100;
+    const stroke=part.rows?18:part.kind==='oval'?7:part.kind==='ring'?13:10;
+    const shape=metalPart(part);
+    const mirrored=part.kind==='hook'&&i===0&&parts.length>1;
+    return '<g transform="translate('+x+' '+y+') rotate('+mid*180/Math.PI+') scale('+size+' '+size+') translate(-50 0)'+(mirrored?' translate(100 0) scale(-1 1)':'')+'">'+
+      [colors[0],colors[1],colors[3],colors[2]].map((c,j)=>'<g stroke="'+c+'" stroke-width="'+stroke*[1.32,1,.52,.24][j]+'" transform="translate(0 '+stroke*[0,-.04,.12,-.24][j]+')">'+shape+'</g>').join('')+'</g>';
+  }).join('');
+  return '<svg viewBox="0 0 100 100" class="clasp-art" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><title>'+esc(fitting.name)+'</title>'+markup+'</svg>';
+}
+// Fit bead centres and the individual clasp chords on one circle.
+function ringLayout(items,fitting,length){
+  if(items.length<2)return null;
   const radii=items.map(p=>p.diameter/2);
-  const spans=radii.map((r,i)=>r+radii[(i+1)%radii.length]);
-  let lo=Math.max(...spans)/2,hi=sum(spans);
+  const parts=claspParts(fitting,length);
+  const spans=radii.slice(1).map((r,i)=>r+radii[i]);
+  const gapSpans=parts.map(part=>part.length);
+  const closure=parts.length?[radii[0],...gapSpans,radii.at(-1)]:[radii[0]+radii.at(-1)];
+  const all=spans.concat(closure);
+  let lo=Math.max(...all)/2,hi=sum(all);
+  const turn=(d,r)=>2*Math.asin(Math.min(1,d/(2*r)));
   for(let i=0;i<32;i++){
     const mid=(lo+hi)/2;
-    const turns=sum(spans.map(d=>2*Math.asin(d/(2*mid))));
-    if(turns>2*Math.PI)lo=mid;
+    if(sum(all.map(d=>turn(d,mid)))>2*Math.PI)lo=mid;
     else hi=mid;
   }
-  const scale=Math.min(38/hi,48/(hi+Math.max(...radii)));
-  let angle=-Math.PI/2;
-  return spans.map((d,i)=>{
-    const point={x:50+hi*scale*Math.cos(angle),y:50+hi*scale*Math.sin(angle),width:2*radii[i]*scale};
-    angle+=2*Math.asin(d/(2*hi));
+  const gap=sum(gapSpans.map(d=>turn(d,hi)));
+  const scale=Math.min(38/hi,48/(hi+Math.max(...radii,...gapSpans.map(d=>d*.46))));
+  let angle=-Math.PI/2+(parts.length?gap/2+turn(radii[0],hi):0);
+  const points=radii.map((radius,i)=>{
+    const point={x:50+hi*scale*Math.cos(angle),y:50+hi*scale*Math.sin(angle),width:2*radius*scale};
+    if(i<spans.length)angle+=turn(spans[i],hi);
     return point;
   });
+  return {points,art:parts.length?claspSVG(fitting,parts,hi,scale,gap):''};
 }
-function drawBracelet(sequence){
-  const layout=ringLayout(sequence);
+function drawBracelet(sequence,fitting,length){
+  const layout=ringLayout(sequence,fitting,length);
   const seen=new Map();
-  return sequence.map((product,i)=>{
+  return (layout?.art||'')+sequence.map((product,i)=>{
     const variant=(seen.get(product.id)||0)%10;
     seen.set(product.id,variant+1);
     const {light,dark}=beadAppearance(product);
-    const {x,y,width}=layout?.[i]||{x:sequence.length===1?50:36+i*28,y:50,width:24};
+    const {x,y,width}=layout?.points[i]||{x:sequence.length===1?50:36+i*28,y:50,width:24};
     return '<span class="bead bead-round bead-natural" data-gem="'+esc(product.id)+'" data-variant="'+variant+
       '" aria-hidden="true" style="--width:'+width+'%;--x:'+x+'%;--y:'+y+
       '%;--bead-light:'+light+';--bead-dark:'+dark+beadTextureStyle(product)+'"></span>';
@@ -791,7 +858,7 @@ function constructorPage(host=null) {
         <div class="actions"><button type="submit" class="button primary">Подобрать камни</button><button type="button" class="button" id="try-example">Попробовать на примере</button></div>
       </form>
       <p class="muted" id="suggestions" role="status">Введите дату в формате ДД.ММ.ГГГГ. Она остаётся в браузере.</p>
-      <div id="composition"></div>
+
       <form class="form" id="bead-form">
         <div class="diameters" aria-label="Размер бусины"><button type="button" aria-pressed="true" data-mm="">Все</button>${[6,8,10,12,14].map(d=>'<button type="button" aria-pressed="false" data-mm="'+d+'">'+d+' мм</button>').join('')}</div>
         <label>Найти бусину<input type="search" id="bead-search" placeholder="Например, гранат 8 мм"></label>
@@ -800,13 +867,21 @@ function constructorPage(host=null) {
         <p id="bead-result" class="muted" role="status"></p>
         <a href="#design-preview" class="preview-jump">Посмотреть эскиз</a>
       </form>
-      <details class="adjust"><summary>Размер, припуск и застёжка</summary><div class="form">
+      <div class="fastener">
+        <label for="fitting">Застёжка</label>
+        <select id="fitting">${option('Без застёжки','')}${fittings.map(p=>option(p.name+' · '+price(p),p.id)).join('')}</select>
+        <label id="chain-control" hidden>Рабочая длина замка с цепочкой <output id="chain-mm" for="chain"></output>
+        <input type="range" min="10" max="60" step="1" value="20" id="chain"></label>
+        <p id="clasp-note" class="muted" role="status"></p>
+      </div>
+      <details class="adjust"><summary>Размер и припуск</summary><div class="form">
         <label>Обхват запястья <output id="measure" for="size"></output><input type="range" min="12" max="25" step=".5" value="16" id="size"></label>
         <label>Припуск, см<input type="number" min="0" max="4" step=".5" value="1.5" id="allowance"></label>
-        <label>Застёжка<select id="fitting">${option('Без застёжки','')}${fittings.map(p=>option(p.name+' · '+price(p),p.id)).join('')}</select></label>
+
       </div>
       </details><label class="arrangement">Порядок бусин<select id="arrangement"><option value="alternate">Чередовать камни</option><option value="grouped">Собрать по цветам</option></select></label>
 
+      <div id="composition"></div>
       <div class="actions"><button type="button" class="button primary" id="design-cart">Состав в корзину</button><button type="button" class="button" id="download-design">Скачать состав</button><button type="button" class="button" id="clear-design">Очистить</button></div>
       <p class="status" id="design-status" role="status"></p>
     </div>
@@ -845,43 +920,60 @@ function constructorPage(host=null) {
     if(unselected.some(p=>p.id===previous)) select.value=previous;
     return {available,unselected};
   }
+  const prefs=read('bracelet-settings',{})||{};
+  if(fittings.some(p=>p.id===prefs.fitting))byId('fitting').value=prefs.fitting;
+  for(const field of ['size','allowance','chain','arrangement']){
+    if(prefs[field]!=null)byId(field).value=prefs[field];
+  }
+  function claspLength(fitting){
+    if(!fitting)return 0;
+    return clasps[fitting.id]?.rows ? Number(byId('chain').value) : beadSize(fitting)||0;
+  }
   function calculate() {
     const wrist=Number(byId('size').value);
     const field=byId('allowance');
     const allowance=field.value!=='' && field.validity.valid ? Number(field.value) : null;
     const target=(wrist+(allowance ?? 0))*10;
     const fitting=fittings.find(p=>p.id===byId('fitting').value);
-    const fittingSize=fitting ? beadSize(fitting) : 0;
+    const fittingSize=claspLength(fitting);
     const {sequence,length}=estimateBracelet([...design].map(id=>beadMap.get(id)),Math.max(1,target-(fittingSize || 0)));
     const quantities=new Map();
     for(const bead of sequence) quantities.set(bead.id,(quantities.get(bead.id)||0)+1);
     if(fitting && sequence.length) quantities.set(fitting.id,1);
     const shortages=[...quantities].filter(([id,qty])=>qty>remaining(id));
     const total=sum([...quantities].map(([id,qty])=>inventory.get(id).price*qty));
-    return {wrist,target,sequence,length:length+(fittingSize || 0),quantities,shortages,total,fitting,valid:allowance!==null};
+    return {wrist,target,sequence,fittingSize,length:length+(sequence.length?fittingSize:0),quantities,shortages,total,fitting,valid:allowance!==null};
   }
   let firstRender=true;
   function render() {
-    const {wrist,target,sequence,length,quantities,shortages,total,fitting,valid}=calculate();
+    const {wrist,target,sequence,length,fittingSize,quantities,shortages,total,fitting,valid}=calculate();
     if(!host||!firstRender) write('design',[...design]);
+    if(!firstRender && valid)write('bracelet-settings',Object.fromEntries(
+      ['fitting','chain','size','allowance','arrangement'].map(key=>[key,byId(key).value])));
     firstRender=false;
+    const model=clasps[fitting?.id];
+    byId('chain-control').hidden=!model?.rows;
+    byId('chain-mm').textContent=number.format(fittingSize)+' мм';
+    byId('clasp-note').textContent=!fitting?'':model?.rows?
+      'Цепочка 6 см. Для расчёта задайте расстояние между точками крепления в застёгнутом виде. Исходные 20 мм — пример. Замок рассчитан на '+model.rows+' нити, на эскизе один ряд.':
+      'В расчёте '+number.format(fittingSize)+' мм. '+(model?.note||'На эскизе показана примерная форма замка.');
     byId('measure').value=number.format(wrist)+' см';
     const order=new Map([...design].map((id,index)=>[id,index]));
     const arrangement=byId('arrangement').value;
     const displayed=arrangement==='grouped' ? [...sequence].sort((a,b)=>order.get(a.id)-order.get(b.id)) : sequence;
-    byId('bracelet').innerHTML=drawBracelet(displayed);
+    byId('bracelet').innerHTML=drawBracelet(displayed,fitting,fittingSize);
     byId('design-palette').innerHTML=[...design].map(id=>{
       const product=beadMap.get(id);
       return '<span class="palette-label">'+materialSwatch(product,true)+'<span>'+esc(product.stone || product.categories.find(parts=>parts[1])?.[1] || product.name)+'</span></span>';
     }).join('');
     byId('preview-example').hidden=Boolean(sequence.length);
     byId('enlarge-design').disabled=!sequence.length;
-    byId('bracelet').setAttribute('aria-label',sequence.length ? 'Эскиз браслета из '+sequence.length+' бусин' : 'Эскиз пока пуст');
-    byId('design-count').textContent=sequence.length ? sequence.length+' бусин · '+money.format(total)+' · длина около '+number.format(length/10)+' см' : 'Выберите бусины, чтобы собрать эскиз';
+    byId('bracelet').setAttribute('aria-label',sequence.length ? 'Эскиз браслета из '+sequence.length+' бусин'+(fitting?', '+fitting.name:'') : 'Эскиз пока пуст');
+    byId('design-count').textContent=sequence.length ? sequence.length+' бусин'+(fitting?' + замок '+number.format(fittingSize)+' мм':'')+' · '+money.format(total)+' · длина около '+number.format(length/10)+' см' : 'Выберите бусины, чтобы собрать эскиз';
     byId('composition').innerHTML=[...quantities].map(([id,qty])=>{
       const product=inventory.get(id);
       const missing=!product.photos.some(path=>photoCache[path]);
-      return '<div class="design-line"><a href="'+productUrl(product)+'"><img class="source-photo" src="'+esc(picture(product))+'" alt="">'+(wholeBead(product)?materialSwatch(product,true):'')+'<span>'+esc(product.name)+(missing?'<small>Примерный вид</small>':'')+'</span></a><strong>'+qty+' шт.</strong>'+ (id===fitting?.id?'':'<button class="button" type="button" data-remove="'+esc(id)+'" aria-label="Убрать '+esc(product.name)+'">×</button>')+'</div>';
+      return '<div class="design-line"><a href="'+productUrl(product)+'"><img class="source-photo" src="'+esc(picture(product))+'" alt="">'+(wholeBead(product)?materialSwatch(product,true):'')+'<span>'+esc(product.name)+(missing?'<small>Примерный вид</small>':'')+'</span></a><strong>'+qty+' шт.</strong>'+ ('<button class="button" type="button" data-remove="'+esc(id)+'" aria-label="Убрать '+esc(product.name)+'">×</button>')+'</div>';
     }).join('');
     lightBeads(byId('jewel-board'));
     lightBeads(byId('composition'));
@@ -893,6 +985,7 @@ function constructorPage(host=null) {
     if(!sequence.length) messages.push('Сначала подберите камни по дате или добавьте бусину из списка.');
     byId('design-status').textContent=messages.join(' ');
     byId('design-cart').setAttribute('aria-describedby','design-status');
+    byId('design-cart').disabled=!valid||!sequence.length||shortages.length>0;
     byId('download-design').disabled=!valid||!sequence.length;
     byId('clear-design').disabled=!design.size&&!fitting;
   }
@@ -908,7 +1001,8 @@ function constructorPage(host=null) {
     design.clear();
     const unavailable=[];
     const braceletMm=(Number(byId('size').value)+(Number(byId('allowance').value)||0))*10;
-    const hasEnough = p=>remaining(p.id)>=Math.ceil(braceletMm/(Math.max(1,names.length-1)*p.diameter));
+    const workingMm=braceletMm-claspLength(fittings.find(p=>p.id===byId('fitting').value));
+    const hasEnough = p=>remaining(p.id)>=Math.ceil(workingMm/(Math.max(1,names.length-1)*p.diameter));
     for(const stone of names){
       const terms=aliases[stone] || [normalize(stone)];
       const alternatives=beads.filter(p=>terms.some(term=>stonesFor(p).includes(term)) && remaining(p.id)>0 && !design.has(p.id))
@@ -958,6 +1052,7 @@ function constructorPage(host=null) {
   };
   byId('allowance').oninput=render;
   byId('fitting').onchange=render;
+  byId('chain').oninput=render;
   byId('bead-form').onsubmit=event=>{
     event.preventDefault();
     const id=byId('bead-select').value;
@@ -979,7 +1074,13 @@ function constructorPage(host=null) {
   };
   byId('composition').onclick=event=>{
     const button=event.target.closest('[data-remove]');
-    if(button){design.delete(button.dataset.remove);choices();render();byId('add-bead').focus();}
+    if(button){
+      const removeFitting=button.dataset.remove===byId('fitting').value;
+      if(removeFitting)byId('fitting').value='';
+      else design.delete(button.dataset.remove);
+      choices();render();
+      byId(removeFitting?'fitting':byId('bead-form').hidden?'birth':'add-bead').focus();
+    }
   };
   byId('clear-design').onclick=()=>{
     design.clear();byId('fitting').value='';byId('bead-result').textContent='Сочетание очищено.';choices();render();byId('bead-search').focus();
@@ -996,8 +1097,8 @@ function constructorPage(host=null) {
     location.href=siteUrl('/personal/cart/');
   };
   byId('download-design').onclick=()=>{
-    const {wrist,length,quantities,total}=calculate();
-    const lines=['101 GEM — состав браслета','Обхват: '+number.format(wrist)+' см','Расчётная длина: '+number.format(length/10)+' см',...[...quantities].map(([id,qty])=>inventory.get(id).name+' — '+qty+' шт.'),'Итого: '+money.format(total)];
+    const {wrist,length,quantities,total,fitting,fittingSize}=calculate();
+    const lines=['101 GEM — состав браслета','Обхват: '+number.format(wrist)+' см','Расчётная длина: '+number.format(length/10)+' см',...(fitting?['Рабочая длина замка: '+number.format(fittingSize)+' мм']:[]),...[...quantities].map(([id,qty])=>inventory.get(id).name+' — '+qty+' шт.'),'Итого: '+money.format(total)];
     const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
     const link=document.createElement('a');link.href=url;link.download='101-gem-bracelet.txt';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
