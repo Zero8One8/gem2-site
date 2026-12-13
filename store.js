@@ -604,19 +604,141 @@ function beadTextureStyle(product) {
 function materialSwatch(product, useNaturalTexture=false) {
   const {light,dark,type}=beadAppearance(product);
   const texture=useNaturalTexture ? beadTextureStyle(product) : beadPhotoStyle(product);
-  return '<span class="material-swatch" aria-hidden="true"><span class="bead bead-'+type+
+  return '<span class="material-swatch" aria-hidden="true"><span data-gem="'+esc(product.id)+'" class="bead bead-'+type+
     (useNaturalTexture?' bead-natural':'')+'" style="--bead-light:'+light+';--bead-dark:'+dark+texture+'"></span></span>';
 }
-function drawBracelet(sequence, length) {
-  let offset=0;
-  return sequence.map(product=>{
-    const angle=(offset+product.diameter/2)/length*2*Math.PI-Math.PI/2;
-    offset+=product.diameter;
-    const {light,dark,type}=beadAppearance(product);
-    const width=Math.min(21,Math.max(3,234*product.diameter/length));
-    return '<span class="bead bead-'+type+' bead-natural" aria-hidden="true" style="--width:'+width+
-      '%;--x:'+(50+38*Math.cos(angle))+'%;--y:'+(50+38*Math.sin(angle))+
-      '%;--bead-light:'+light+';--bead-dark:'+dark+';--rotation:'+(angle+Math.PI/2)+'rad'+beadTextureStyle(product)+'"></span>';
+// Project the catalog sample onto the front hemisphere. Keep the studio
+// lighting in screen space while the grain rotates independently.
+const stoneSamples=new Map(), beadRenders=new Map();
+function remember(cache,key,value,limit){
+  if(cache.size>=limit) cache.delete(cache.keys().next().value);
+  cache.set(key,value);
+  return value;
+}
+function sampleStone(product){
+  if(stoneSamples.has(product.id))return stoneSamples.get(product.id);
+  const task=(async()=>{
+    const reference={'4295':'1519','5159':'3126'}[product.id];
+    const p=product.photos.some(k=>photoCache[k])?product:inventory.get(reference);
+    if(!p)return null;
+    const crop=beadPhotoCrops[p.id];
+    const name=(!p.cover && crop?.[2] && photoCache[p.photos[crop[2]]])?p.photos[crop[2]]:p.photos.find(k=>photoCache[k]);
+    if(!name)return null;
+    const image=new Image();
+    image.src=photoUrl(name);
+    await image.decode();
+    const [x,y,sx,sy]=p.cover?[50,50,400,400]:crop?
+      (crop[0]+' '+crop[1]).split(' ').map(parseFloat):calibrated[p.id]||[50,50,500,500];
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=112;
+    const ctx=canvas.getContext('2d');
+    const w=image.width*100/sx,h=image.height*100/sy;
+    ctx.drawImage(image,(image.width-w)*x/100,(image.height-h)*y/100,w,h,0,0,112,112);
+    const pixels=ctx.getImageData(0,0,112,112).data;
+    // Suppress small white reflections baked into the original product shot.
+    const original=pixels.slice();
+    for(let y=5;y<107;y++)for(let x=5;x<107;x++){
+      const j=4*(y*112+x);
+      if(Math.min(original[j],original[j+1],original[j+2])<196)continue;
+      for(let c=0;c<3;c++){
+        const a=j+c;
+        const local=(original[a-20]+original[a+20]+original[a-2240]+original[a+2240])/4;
+        pixels[a]=Math.min(original[a],local+18);
+      }
+    }
+    return pixels;
+  })().catch(()=>null);
+  return remember(stoneSamples,product.id,task,40);
+}
+function sphere(product,pixels,variant){
+  const name=normalize(product.name);
+  const pearl=/жемчуг|перламутр/.test(name);
+  const translucent=/кварц|флюорит|аметист|аквамарин|хрусталь|опал|цитрин|янтарь|турмалин|гранат/.test(name);
+  const silk=/тигров|соколиный|бычий глаз/.test(name);
+  const matte=/матов|лава |неполирован/.test(name);
+  const tilt=variant*2.39996,cos=Math.cos(tilt),sin=Math.sin(tilt);
+  const canvas=document.createElement('canvas'),size=128;
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d'),out=ctx.createImageData(size,size);
+  const scale=49-variant%4*2;
+  for(let i=0;i<size*size;i++){
+    const x=(i%size+.5)/64-1,y=(Math.floor(i/size)+.5)/64-1;
+    const z=Math.sqrt(Math.max(0,1-x*x-y*y));
+    const bend=scale*(1-.24*z);
+    const u=Math.round(55+4*sin+bend*(x*cos-y*sin));
+    const v=Math.round(55+4*cos+bend*(y*cos+x*sin));
+    const j=4*(v*112+u);
+    const diffuse=Math.max(0,.77*z-.48*y-.42*x);
+    const rim=(1-z)**3;
+    const band=silk ? .21*Math.exp(-26*(x*sin+y*cos+.13)**2):0;
+    const fill=translucent ? .29*Math.exp(-6*((x-.33)**2+(y-.51)**2)):0;
+    const light=.44+.55*diffuse+.19*z+fill+band;
+    const highlight=(x+.28)**2+(y+.36)**2;
+    const gloss=matte ? .08 : pearl ? .46 : .82;
+    const specular=gloss*(1.08*Math.exp(-130*highlight)+.34*Math.exp(-22*highlight)
+      +.24*Math.exp(-75*((x-.42)**2+(y+.53)**2)));
+    const reflection=.31*rim+.10*Math.exp(-65*(z-.33)**2)*Math.max(0,y);
+    for(let c=0;c<3;c++){
+      const raw=pixels?pixels[j+c]:[194,162,209][c];
+      const base=raw>215?215+(raw-215)*.45:raw;
+      const shaded=base*light+reflection*(235-c*12);
+      out.data[4*i+c]=shaded+(255-shaded)*specular;
+    }
+    out.data[4*i+3]=255;
+  }
+  ctx.putImageData(out,0,0);
+  return canvas.toDataURL();
+}
+async function lightBeads(root){
+  if(!root)return;
+  for(const node of root.querySelectorAll('[data-gem]')){
+    const p=inventory.get(node.dataset.gem);
+    if(!p)continue;
+    const variant=Number(node.dataset.variant||0);
+    const key=p.id+'-'+variant;
+    let src=beadRenders.get(key);
+    if(!src){
+      const pixels=await sampleStone(p);
+      if(!root.isConnected)return;
+      if(!node.isConnected || (!pixels&&p.id!=='4918'))continue;
+      src=remember(beadRenders,key,sphere(p,pixels,variant),128);
+    }
+    node.style.background='center / cover no-repeat url("'+src+'")';
+    node.classList.add('lit-stone');
+  }
+}
+
+// Solve the common ring radius using distances between touching centres.
+function ringLayout(items){
+  if(items.length<3)return null;
+  const radii=items.map(p=>p.diameter/2);
+  const spans=radii.map((r,i)=>r+radii[(i+1)%radii.length]);
+  let lo=Math.max(...spans)/2,hi=sum(spans);
+  for(let i=0;i<32;i++){
+    const mid=(lo+hi)/2;
+    const turns=sum(spans.map(d=>2*Math.asin(d/(2*mid))));
+    if(turns>2*Math.PI)lo=mid;
+    else hi=mid;
+  }
+  const scale=Math.min(38/hi,48/(hi+Math.max(...radii)));
+  let angle=-Math.PI/2;
+  return spans.map((d,i)=>{
+    const point={x:50+hi*scale*Math.cos(angle),y:50+hi*scale*Math.sin(angle),width:2*radii[i]*scale};
+    angle+=2*Math.asin(d/(2*hi));
+    return point;
+  });
+}
+function drawBracelet(sequence){
+  const layout=ringLayout(sequence);
+  const seen=new Map();
+  return sequence.map((product,i)=>{
+    const variant=(seen.get(product.id)||0)%10;
+    seen.set(product.id,variant+1);
+    const {light,dark}=beadAppearance(product);
+    const {x,y,width}=layout?.[i]||{x:sequence.length===1?50:36+i*28,y:50,width:24};
+    return '<span class="bead bead-round bead-natural" data-gem="'+esc(product.id)+'" data-variant="'+variant+
+      '" aria-hidden="true" style="--width:'+width+'%;--x:'+x+'%;--y:'+y+
+      '%;--bead-light:'+light+';--bead-dark:'+dark+beadTextureStyle(product)+'"></span>';
   }).join('');
 }
 function estimateBracelet(items, targetMm) {
@@ -744,11 +866,10 @@ function constructorPage(host=null) {
     if(!host||!firstRender) write('design',[...design]);
     firstRender=false;
     byId('measure').value=number.format(wrist)+' см';
-    const beadsLength=sum(sequence.map(bead=>bead.diameter));
     const order=new Map([...design].map((id,index)=>[id,index]));
     const arrangement=byId('arrangement').value;
     const displayed=arrangement==='grouped' ? [...sequence].sort((a,b)=>order.get(a.id)-order.get(b.id)) : sequence;
-    byId('bracelet').innerHTML=drawBracelet(displayed,beadsLength);
+    byId('bracelet').innerHTML=drawBracelet(displayed);
     byId('design-palette').innerHTML=[...design].map(id=>{
       const product=beadMap.get(id);
       return '<span class="palette-label">'+materialSwatch(product,true)+'<span>'+esc(product.stone || product.categories.find(parts=>parts[1])?.[1] || product.name)+'</span></span>';
@@ -762,6 +883,8 @@ function constructorPage(host=null) {
       const missing=!product.photos.some(path=>photoCache[path]);
       return '<div class="design-line"><a href="'+productUrl(product)+'"><img class="source-photo" src="'+esc(picture(product))+'" alt="">'+(wholeBead(product)?materialSwatch(product,true):'')+'<span>'+esc(product.name)+(missing?'<small>Примерный вид</small>':'')+'</span></a><strong>'+qty+' шт.</strong>'+ (id===fitting?.id?'':'<button class="button" type="button" data-remove="'+esc(id)+'" aria-label="Убрать '+esc(product.name)+'">×</button>')+'</div>';
     }).join('');
+    lightBeads(byId('jewel-board'));
+    lightBeads(byId('composition'));
     const messages=[];
     if(!valid) messages.push('Укажите припуск от 0 до 4 см с шагом в 0,5 см.');
     if(sequence.length && Math.abs(length-target)>3) messages.push('Расчётная длина отличается от выбранной. Подберите другой размер бусин.');
@@ -830,6 +953,7 @@ function constructorPage(host=null) {
     board.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
     board.querySelectorAll('[aria-live]').forEach(node=>node.removeAttribute('aria-live'));
     byId('design-large').replaceChildren(board);
+    lightBeads(board);
     byId('design-dialog').showModal();
   };
   byId('allowance').oninput=render;
@@ -988,6 +1112,7 @@ async function startStore() {
       }
     }
     route();
+    if(path==='/personal/cart')lightBeads(main);
   } catch(error) {
     console.error(error);
     main.innerHTML='<div class="wrap"><h1>Не удалось загрузить каталог</h1><p>Попробуйте загрузить его снова.</p><button class="button primary" id="retry-store" type="button">Загрузить снова</button></div>';

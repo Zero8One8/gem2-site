@@ -520,3 +520,11 @@ footer a,footer p {font-weight:550}
 @media(max-width:480px){
   .catalog-layout .filters label:has(#sort),.catalog-layout .filters label:has(#sub){grid-column:1/-1}
 }
+
+/* Highlights are rendered on the hemisphere, not on the board. */
+.bracelet.drilled-beads .bead.lit-stone:after {content:none}
+.bracelet.drilled-beads .bead.lit-stone,.material-swatch .bead.lit-stone {
+  border-radius:50%;aspect-ratio:1;transform-origin:center;
+  box-shadow:0 1px 2px #31190669,1px 3px 4px #361d123d,3px 6px 9px #532e171c;
+}
+.material-swatch .bead.lit-stone {transform:none}
