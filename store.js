@@ -654,14 +654,9 @@ function constructorPage(host=null) {
   <p class="muted">Выберите бусины из каталога или начните с подбора по дате рождения.</p>
   <div class="studio split">
     <div class="stage" id="design-preview" tabindex="-1">
-      <fieldset class="preview-style" id="bead-style">
-        <legend>Вид браслета</legend>
-        <label><input type="radio" name="bead-style" value="drilled"><span>Круглые бусины</span></label>
-        <label><input type="radio" name="bead-style" value="classic"><span>Прежний эскиз</span></label>
-      </fieldset>
       <div class="jewel-board" id="jewel-board">
         <div class="board-brand" aria-hidden="true">101 <span>GEM</span></div>
-        <div class="bracelet" id="bracelet" role="img" aria-label="Эскиз браслета"></div>
+        <div class="bracelet drilled-beads" id="bracelet" role="img" aria-label="Эскиз браслета"></div>
         <div class="board-caption"><p id="design-count" aria-live="polite"></p><div id="design-palette" class="design-palette"></div></div>
       </div>
       <button type="button" id="preview-example" class="button">Показать пример браслета</button>
@@ -814,7 +809,7 @@ function constructorPage(host=null) {
   byId('preview-example').onclick=()=>{
     showExample();
     mode(true);
-    byId('bead-style').querySelector(':checked').focus();
+    byId('design-preview').focus();
   };
   byId('bead-form').querySelector('.diameters').onclick=event=>{
     const selected=event.target.closest('[data-mm]');
@@ -829,18 +824,6 @@ function constructorPage(host=null) {
   byId('birth').oninput=()=>byId('birth').removeAttribute('aria-invalid');
   byId('size').oninput=render;
   byId('arrangement').onchange=render;
-  const styleSelector=byId('bead-style');
-  const savedStyle=read('bead-style','drilled')==='classic'?'classic':'drilled';
-  styleSelector.querySelector('[value="'+savedStyle+'"]').checked=true;
-  function applyBeadStyle() {
-    const style=styleSelector.querySelector(':checked').value;
-    byId('bracelet').classList.toggle('drilled-beads',style==='drilled');
-    byId('jewel-board').dataset.style=style;
-    byId('bracelet').classList.toggle('classic-beads',style==='classic');
-    return style;
-  }
-  styleSelector.onchange=()=>write('bead-style',applyBeadStyle());
-  applyBeadStyle();
   byId('enlarge-design').onclick=()=>{
     const board=byId('jewel-board').cloneNode(true);
     board.removeAttribute('id');
