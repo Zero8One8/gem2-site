@@ -14,7 +14,7 @@ export async function mount(card,scatter){
   const table=new T.Mesh(new T.PlaneGeometry(1.5,1),new T.MeshBasicMaterial({map:wood}));
   scene.add(table);
   const order=[2,5,0,10,8,9,15,3,6,7,12,5,0,10,7,6,9,3,15,8,2,5];
-  const radius=.043, ring=radius/Math.sin(Math.PI/order.length);
+  const radius=.040, ring=radius/Math.sin(Math.PI/order.length);
   const geometry=new T.SphereGeometry(radius,48,32);
   const shadeGeo=new T.PlaneGeometry(radius*4,radius*4);
   const beads=order.map((index,i)=>{
@@ -46,7 +46,7 @@ export async function mount(card,scatter){
       fragmentShader:'varying vec2 u;uniform float opacity;void main(){float d=length(u-.5);gl_FragColor=vec4(.11,.032,.012,opacity*(.52*exp(-32.*d*d)+.35*exp(-11.*d*d)));}'
     }));
     scene.add(gem,shadow);
-    return {gem,shadow,offsetWidth:90};
+    return {gem,shadow,offsetWidth:82};
   });
   const ease=x=>{x=T.MathUtils.clamp(x,0,1);return x*x*x*(10+x*(-15+6*x))};
   let tracks,frame,start,last=matchMedia("(prefers-reduced-motion: reduce)").matches?8000:0,targets;

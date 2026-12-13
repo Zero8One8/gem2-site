@@ -77,8 +77,11 @@ function sample(category) {
 }
 function home() {
   const categories = ['Бусины из камня','Браслеты','Подвески','Изделия из камня'];
-  main.innerHTML = '<section class="hero hero-assembly"><div class="wrap"><h1>Камни, к которым <em>хочется прикоснуться</em></h1>'+btn('Собрать браслет','#atelier-home',true)+'</div>'+homeBracelet()+'</section>'+
-  '<section id="atelier-home" class="wrap"><h2>Конструктор браслета</h2><div id="atelier-body"></div></section>'+
+  main.innerHTML = '<section class="hero hero-assembly"><div class="wrap"><p class="eyebrow">МАГАЗИН-МУЗЕЙ · ЖУКОВСКИЙ</p><h1>Камни, к которым <em>хочется прикоснуться</em></h1><p>Натуральные камни, украшения ручной работы и бусины поштучно. Для коллекции, подарка или браслета по собственному эскизу.</p><div class="actions">'+btn('Собрать браслет','#atelier-home',true)+btn('Выбрать камень','#minerals')+'</div></div>'+homeBracelet()+'</section>'+
+  '<section class="wrap stone-discovery"><div><p class="eyebrow">ПОДБОР ПО КАМНЮ</p><h2>Какой камень ваш?</h2><p class="muted">Откройте подборку по минералу и рассмотрите камни в каталоге.</p></div><div class="stone-picks">'+[['Аметист','#7e509d'],['Агат','#ad6856'],['Лазурит','#364e9b'],['Гранат','#8e334a'],['Амазонит','#408c88']].map(([name,color])=>{
+    const product=products.find(p=>p.stock>0&&p.photos.length&&normalize(p.name).startsWith(normalize(name)));
+    return '<a href="/gem2-site/catalog/?q='+encodeURIComponent(name)+'" style="--stone:'+color+'"><img loading="lazy" src="'+esc(picture(product))+'" alt=""><span>'+name+'</span></a>';
+  }).join('')+'</div></section>'+
   `<section class="gem-selection" id="minerals"><div class="wrap">
   <p class="eyebrow">ИЗ КАТАЛОГА</p>
   <div class="journal-heading"><h2>Выберите камень</h2><div class="journal-controls">
@@ -90,6 +93,8 @@ function home() {
   <div class="journal-carousel" id="goods-track" tabindex="0" role="group" aria-label="Товары из выбранного камня"></div>
   <div class="journal-actions"><a class="button primary" id="all-goods"></a></div></div></section>`+
   '<section class="wrap"><p class="eyebrow">КАТАЛОГ</p><h2>Выберите, с чего начать</h2><div class="showcase">'+categories.map(category=>'<a href="'+catalogUrl(category)+'"><img loading="lazy" src="'+esc(picture(sample(category)))+'" alt=""><span>'+category+'</span></a>').join('')+'</div></section>'+
+  '<section class="feature"><div class="wrap split"><img loading="lazy" src="/gem2-site/hero.webp" alt="Эскиз браслета из натуральных камней"><div><p class="eyebrow">КОНСТРУКТОР</p><h2>Браслет, который придумали вы</h2><p>Подберите камни по дате рождения или соберите сочетание вручную. Посмотрите, как бусины выглядят вместе, и перенесите состав в корзину.</p>'+btn('Открыть мастерскую','/constructor/?example=1',true)+'</div></div></section>'+
+  '<section id="atelier-home" class="wrap"><h2>Конструктор браслета</h2><div id="atelier-body"></div></section>'+
   '<section class="feature"><div class="wrap split"><div><p class="eyebrow">МАГАЗИН-МУЗЕЙ</p><h2>Приходите знакомиться с камнями</h2><p>В Жуковском можно рассмотреть камни вживую, подобрать бусины и обсудить украшение на заказ.</p><div class="actions">'+btn('Адрес и часы работы','/o-nas/',true)+btn('Мастер-классы','/master-classes/')+'</div></div><img loading="lazy" src="'+esc(picture(sample('Изделия из камня')))+'" alt="Камень из каталога"></div></section>'+
   '<section class="wrap" aria-labelledby="journal-title"><div class="journal-heading"><h2 id="journal-title">Журнал о камнях</h2>'+
   '<div class="journal-controls"><button class="button" type="button" id="journal-prev" aria-label="Предыдущая статья" aria-controls="journal-track"><span aria-hidden="true">‹</span></button>'+
@@ -98,6 +103,7 @@ function home() {
   '<div class="journal-actions">'+btn('Все статьи магазина','/articles/')+'</div></section>';
   constructorPage(byId("atelier-body"));
   setupSelection();
+  if(['#atelier-home','#minerals'].includes(location.hash)) byId(location.hash.slice(1))?.scrollIntoView();
   setupJournalCarousel();
   const scene = byId('home-bracelet');
   const visual = scene.closest('.hero-visual');
@@ -105,7 +111,7 @@ function home() {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (!Element.prototype.animate) return;
   let autoplay, engine, run=0;
-  const ready=import(new URL('gem-scene.mjs',document.querySelector('script[src*="store.js"]').src))
+  const ready=import(new URL('gem-scene.mjs?v=41',document.querySelector('script[src*="store.js"]').src))
     .then(module=>module.mount(visual,scatterHeroStones))
     .then(controller=>engine=controller).catch(()=>null);
   function play() {
@@ -545,6 +551,7 @@ function beadAppearance(product) {
   const type=/куб/.test(shape)?'cube':/овал|бочонок|рондел/.test(shape)?'oval':'round';
   return {light,dark,type};
 }
+let calibrated={};
 const beadPhotoCrops = {
   '2870':['86.25% 25.66%','500% 603.33%'],
   '2935':['62.5% 24.71%','500% 666.67%'],
@@ -555,8 +562,10 @@ const beadPhotoCrops = {
   '3491':['50.18% 11.84%','616.89% 812.50%',1]
 };
 function beadPhotoStyle(product) {
-  const crop=product.cover?null:beadPhotoCrops[product.id];
-  const croppedSource=crop && product.photos[crop[2] || 0];
+  const sample=calibrated[product.id];
+  const crop=product.cover?null:(beadPhotoCrops[product.id] || (sample &&
+    [sample[0]+'% '+sample[1]+'%', sample[2]+'% '+sample[3]+'%']));
+  const croppedSource=crop && (crop[2] ? product.photos[crop[2]] : product.photos.find(path=>photoCache[path]));
   const hasCrop=Boolean(photoCache[croppedSource]);
   const source=hasCrop ? croppedSource : product.photos.find(path=>photoCache[path]);
   if(!source) return '';
@@ -581,7 +590,9 @@ const beadTextureCenters = [
   [156,1091],[469,1091],[779,1091],[1093,1092]
 ];
 function beadTextureStyle(product) {
-  const actual=beadPhotoStyle(product);
+  if(product.id==='4918' && !product.photos.some(k=>photoCache[k])) return ';--pearl:1;--bead-light:#e2cbea;--bead-dark:#796182;--catalog-bead-photo:radial-gradient(ellipse at 37% 32%,#fffbfa,#d9c7e3 35%,#796182 76%,#e9ddd9);--catalog-bead-size:100% 100%;--catalog-bead-position:center';
+  const reference={'4295':'1519','5159':'3126'}[product.id];
+  const actual=beadPhotoStyle(product) || (reference && inventory.has(reference) && beadPhotoStyle(inventory.get(reference)));
   if(actual) return actual;
   const mineral=normalize(product.stone+' '+product.name);
   const found=beadMaterials.findIndex(pattern=>pattern.test(mineral));
@@ -654,7 +665,7 @@ function constructorPage(host=null) {
         <div class="board-caption"><p id="design-count" aria-live="polite"></p><div id="design-palette" class="design-palette"></div></div>
       </div>
       <button type="button" id="preview-example" class="button">Показать пример браслета</button>
-      <p class="muted sketch-note">Фотографии в составе взяты из каталога. Рисунок каждой бусины уникален.</p>
+      <p class="muted sketch-note">Фактура подобрана по типу минерала. Форма и оттенок конкретной бусины могут отличаться.</p>
       <button type="button" id="enlarge-design" class="button">Рассмотреть крупнее</button>
     </div>
     <div class="controls">
@@ -688,7 +699,7 @@ function constructorPage(host=null) {
     <div id="design-large"></div>
   </dialog>`;
   if(host) host.innerHTML=studio;
-  else page('Конструктор браслета',studio);
+  else page('Конструктор браслетов',studio);
   function mode(date){
     byId('manual-tab').setAttribute('aria-pressed',String(!date));
     byId('date-tab').setAttribute('aria-pressed',String(date));
@@ -753,7 +764,8 @@ function constructorPage(host=null) {
     byId('design-count').textContent=sequence.length ? sequence.length+' бусин · '+money.format(total)+' · длина около '+number.format(length/10)+' см' : 'Выберите бусины, чтобы собрать эскиз';
     byId('composition').innerHTML=[...quantities].map(([id,qty])=>{
       const product=inventory.get(id);
-      return '<div class="design-line"><a href="'+productUrl(product)+'"><img class="source-photo" src="'+esc(picture(product))+'" alt="">'+(wholeBead(product)?materialSwatch(product,true):'')+'<span>'+esc(product.name)+'</span></a><strong>'+qty+' шт.</strong>'+ (id===fitting?.id?'':'<button class="button" type="button" data-remove="'+esc(id)+'" aria-label="Убрать '+esc(product.name)+'">×</button>')+'</div>';
+      const missing=!product.photos.some(path=>photoCache[path]);
+      return '<div class="design-line"><a href="'+productUrl(product)+'"><img class="source-photo" src="'+esc(picture(product))+'" alt="">'+(wholeBead(product)?materialSwatch(product,true):'')+'<span>'+esc(product.name)+(missing?'<small>Примерный вид</small>':'')+'</span></a><strong>'+qty+' шт.</strong>'+ (id===fitting?.id?'':'<button class="button" type="button" data-remove="'+esc(id)+'" aria-label="Убрать '+esc(product.name)+'">×</button>')+'</div>';
     }).join('');
     const messages=[];
     if(!valid) messages.push('Укажите припуск от 0 до 4 см с шагом в 0,5 см.');
@@ -823,6 +835,8 @@ function constructorPage(host=null) {
   function applyBeadStyle() {
     const style=styleSelector.querySelector(':checked').value;
     byId('bracelet').classList.toggle('drilled-beads',style==='drilled');
+    byId('jewel-board').dataset.style=style;
+    byId('bracelet').classList.toggle('classic-beads',style==='classic');
     return style;
   }
   styleSelector.onchange=()=>write('bead-style',applyBeadStyle());
@@ -945,11 +959,19 @@ async function startStore() {
     const fetchOptional = async url => {
       try {const response=await fetch(url);return response.ok ? await response.json() : {};} catch {return {};}
     };
-    const [response, extra, photos]=await Promise.all([fetch(siteUrl('/catalog-data.json')),fetchOptional(siteUrl('/editorial.json')),fetchOptional(siteUrl('/photo-cache.json'))]);
+    const [response, extra, photos, crops]=await Promise.all([fetch(siteUrl('/catalog-data.json')),fetchOptional(siteUrl('/editorial.json')),fetchOptional(siteUrl('/photo-cache.json')),fetchOptional(new URL('bead-crops.json',document.querySelector('script[src*="store.js"]').src))]);
+    calibrated=crops;
     content=extra;
     photoCache=photos;
     if(!response.ok) throw new Error('Catalog unavailable');
     products=(await response.json()).filter(p=>!p.archived);
+    for(const p of products){
+      if(!p.photos.length && ['3686','3748','4067','4896','5105'].includes(p.id)){
+        const path='/photos/mineral-'+p.id+'.jpg';
+        photoCache[path]=path;
+        p.photos=[path];
+      }
+    }
     for(const p of products) if(p.cover){
       photoCache[p.cover]=p.cover;
       p.photos=[p.cover,...p.photos];
@@ -967,6 +989,8 @@ async function startStore() {
         user.innerHTML=icon('M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 8 0 0 1 16 0');
         bagLink.setAttribute('aria-label','Корзина');
         bagLink.firstChild.remove();
+        user.insertAdjacentHTML('beforeend','<span>Кабинет</span>');
+        bagLink.insertAdjacentHTML('afterbegin','<span>Корзина</span>');
         bagLink.insertAdjacentHTML('afterbegin',icon('M4 7h16l1 15H3L4 7ZM8 9V6a4 4 0 1 1 8 0v3'));
         actions.insertAdjacentHTML('afterbegin','<a aria-label="Поиск" href="/gem2-site/catalog/#search">'+icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l7 7')+'</a>');
       }
