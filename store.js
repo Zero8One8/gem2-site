@@ -722,7 +722,7 @@ const clasps={
   '2603':{pieces:['bail'],tone:'bronze',note:'Замок предназначен для подвесок. Уточните у мастера, подходит ли он для браслета.'},
   '2607':{pieces:['hook','heart','hook'],center:18},
   '2608':{pieces:['hook','heart','hook'],center:17,tone:'black'},
-  '2609':{pieces:['hook','oval','hook'],center:30},
+  '2609':{previewScale:0.36,pieces:['hook','oval','hook'],center:30},
   '2613':{pieces:['chain'],rows:2},
   '2615':{pieces:['chain'],rows:3},
   '2625':{pieces:['ring','hook'],center:14,tone:'steel'},
@@ -783,7 +783,8 @@ function ringLayout(items,fitting,length){
   if(items.length<2)return null;
   const radii=items.map(p=>p.diameter/2);
   // Compact only the illustration, including the gap between end beads.
-  const parts=claspParts(fitting,length).map(part=>({...part,length:part.length*0.522}));
+  const previewScale=clasps[fitting?.id]?.previewScale ?? 0.522;
+  const parts=claspParts(fitting,length).map(part=>({...part,length:part.length*previewScale}));
   const spans=radii.slice(1).map((r,i)=>r+radii[i]);
   const gapSpans=parts.map(part=>part.length);
   const closure=parts.length?[radii[0],...gapSpans,radii.at(-1)]:[radii[0]+radii.at(-1)];
