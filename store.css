@@ -108,9 +108,15 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
   isolation:isolate;
   border:1px solid var(--surface-outline);
   border-radius:clamp(9px,1.5vw,20px);
-  background:#d8b180;
+  perspective:1000px;
+  box-shadow:0 14px 34px #54301d1a;
 }
-.hero-camera {position:relative;transform-origin:50% 50%}
+/* The far stop shows the entire photograph. Keep both camera stops inside it. */
+.hero-camera {position:relative;transform-style:preserve-3d;transform:translateZ(108px)}
+.hero-camera::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 48% 45%,#fff0c919,transparent 49%,#35140935 100%);
+}
 .hero-visual .hero-artwork {
   display:block;
   width:100%;
@@ -125,9 +131,9 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
 .hero-assembly .primary:hover {background:#55295f}
 .hero-assembly .button:not(.primary) {border-color:#8d6494;color:#44204e;background:#fff1fae8}
 .hero-assembly :focus-visible {outline-color:#74367a;outline-offset:4px}
-.hero-scene {position:absolute;inset:0;display:grid;place-items:center}
+.hero-scene {transform:translateZ(20px);position:absolute;inset:0;display:grid;place-items:center}
 #home-bracelet {
-  width:min(55%,735px);
+  width:min(48%,641px);
   aspect-ratio:1;
   position:relative;
   background:radial-gradient(ellipse at 50% 56%,#61351d24 10%,transparent 68%);
@@ -166,11 +172,22 @@ footer .brand span,.hero h1 em,.hero .eyebrow{color:var(--accent)}
 .hero-stone[data-texture="10"] { --stone-photo:url(/gem2-site/photos/ed318b925ae42a86.webp); --stone-position:49.29% 25.77%; --stone-size:736.36% 981.82%; } /* Лабрадор */
 .hero-stone[data-texture="21"] { --stone-photo:url(/gem2-site/photos/ed318b925ae42a86.webp); --stone-position:77.66% 32.56%; --stone-size:771.43% 1028.57%; } /* Лабрадор */
 .hero-stone:nth-child(even) {width:9.5%}
+.hero-stone::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:radial-gradient(circle at 31% 24%,#fff9 0%,#fff2 5%,transparent 17%),
+    radial-gradient(circle at 37% 32%,transparent 44%,#24110a38 86%,#ffdfae30);
+}
+.hero-assembly #replay-bracelet {
+  color:#fff8eb;background:#301e19e6;border:1px solid #e7c58f;border-radius:30px;
+  box-shadow:0 3px 12px #30190b42;
+}
+.hero-assembly #replay-bracelet:hover {background:#512f48}
+#replay-bracelet::before {content:"↻";margin-right:.4em}
 #replay-bracelet {position:absolute;bottom:4%;right:3%;min-height:40px;font-size:14px}
 #replay-bracelet[hidden] {display:none}
 @media (max-width:820px) {
   .hero-assembly h1 {font-size:clamp(36px,8vw,66px)}
-  #home-bracelet {width:min(59%,425px)}
+  #home-bracelet {width:min(51.4%,371px)}
   #replay-bracelet {bottom:3%;right:3%;min-height:36px;padding:4px 8px;font-size:12px}
 }
 
@@ -228,4 +245,33 @@ table :is(th,td) {border:1px solid var(--surface-outline)}
 }
 @media(prefers-reduced-motion:reduce) {
   .journal-carousel {scroll-behavior:auto}
+}
+
+/* Mineral collection */
+.gem-selection {background:linear-gradient(115deg,#f4e9dc,#fbf6ee 50%,#ede3ef);color:#39233e;border-block:1px solid #bb9259}
+.gem-selection .wrap {padding-block:clamp(30px,5vw,72px)}
+.gem-selection h2 {margin:0;line-height:1.1}
+.gem-tools {display:flex;align-items:center;gap:16px 30px;flex-wrap:wrap;margin:24px 0;color:#533653}
+.gem-tools label {display:flex;align-items:center;gap:10px;font-weight:600}
+.gem-tools select {min-width:0;max-width:100%;background:#fffdf8;color:#3e2745;border:1px solid #a47c46;padding:12px;border-radius:10px;font-size:16px}
+.gem-tools input {width:19px;height:19px;accent-color:#703b79}
+#goods-count {margin-left:auto;font-variant-numeric:tabular-nums}
+#goods-track {grid-auto-columns:calc((100% - 48px)/4)}
+#goods-track .card {scroll-snap-align:start;min-width:0;border-radius:18px;background:#fffdf9;overflow:hidden}
+#goods-track .card:last-child {scroll-snap-align:end}
+#goods-track .card-image img {width:100%;aspect-ratio:1;object-fit:cover}
+#goods-track .card-content {display:flex;flex-direction:column;flex:1}
+#goods-track .price {margin-top:auto;color:#633367}
+#goods-track .status {font-size:14px}
+@media(prefers-reduced-motion:no-preference){
+  .card-image img,.showcase img {transition:transform .6s ease}
+  .card:hover .card-image img,.showcase a:hover img {transform:scale(1.05)}
+}
+@media(max-width:950px){#goods-track {grid-auto-columns:42%}}
+@media(max-width:640px){
+  #goods-track {grid-auto-columns:82%}
+  .gem-tools label:first-child,.gem-tools select {width:100%}
+  .gem-tools label:first-child {display:grid;grid-template-columns:100%}
+  #goods-count {margin:0}
+  .gem-tools {font-size:14px;gap:12px}
 }
