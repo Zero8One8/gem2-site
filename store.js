@@ -510,7 +510,16 @@ function matchDate([year,month,day]) {
   missing.forEach((stone,index)=>{if(!digits.includes(index+1)) matches.push(stone);});
   return [...new Set(matches)].slice(0,5).map(index=>stones[index]);
 }
+const roundDiameters = [6,8,10,12,14];
 function beadSize(product) {
+  if(isBead(product)){
+    if(!/(?:^|\s)(?:шар|круглая)(?:\s|$)/iu.test(product.name)) return null;
+    const exact = value => String(value).replace(/\s+/g,'').match(/(?:^|[^\d.,*хx×±+–—-])(\d+)мм/iu);
+    const diameter = Number(exact(product.name)?.[1]);
+    if(!roundDiameters.includes(diameter)) return null;
+    if(product.size && Number(exact(product.size.trim())?.[1])!==diameter) return null;
+    return diameter;
+  }
   const measure = value => String(value).match(/(\d+(?:[.,]\d+)?)\s*(?:[-–—]\s*(\d+(?:[.,]\d+)?))?\s*мм/i);
   const match = measure(product.size) || measure(product.name);
   if (!match) return null;
@@ -837,7 +846,7 @@ function constructorPage(host=null) {
     design.add(initial);
   }
   if(host && !design.size && saved.length===0){
-    for(const key of ['2870','2935']) if(beadMap.has(key)) design.add(key);
+    for(const key of ['2825','2935']) if(beadMap.has(key)) design.add(key);
   }
   const studio=`
   <div class="gem-tabs"><button type="button" aria-pressed="true" id="manual-tab">Вручную</button><button type="button" aria-pressed="false" id="date-tab">По дате рождения</button></div>
@@ -861,9 +870,9 @@ function constructorPage(host=null) {
       <p class="muted" id="suggestions" role="status">Введите дату в формате ДД.ММ.ГГГГ. Она остаётся в браузере.</p>
 
       <form class="form" id="bead-form">
-        <div class="diameters" aria-label="Размер бусины"><button type="button" aria-pressed="true" data-mm="">Все</button>${[6,8,10,12,14].map(d=>'<button type="button" aria-pressed="false" data-mm="'+d+'">'+d+' мм</button>').join('')}</div>
+        <div class="diameters" aria-label="Размер бусины"><button type="button" aria-pressed="true" data-mm="">Все</button>${roundDiameters.map(d=>'<button type="button" aria-pressed="false" data-mm="'+d+'">'+d+' мм</button>').join('')}</div>
         <label>Найти бусину<input type="search" id="bead-search" placeholder="Например, гранат 8 мм"></label>
-        <label>Бусина из каталога<select id="bead-select"></select></label>
+        <label>Круглая бусина из каталога<select id="bead-select"></select></label>
         <button class="button" type="submit" id="add-bead">Добавить в сочетание</button>
         <p id="bead-result" class="muted" role="status"></p>
         <a href="#design-preview" class="preview-jump">Посмотреть эскиз</a>
@@ -1012,7 +1021,7 @@ function constructorPage(host=null) {
       if(available) design.add(available.id);
       else unavailable.push(stone);
     }
-    byId('suggestions').textContent='По дате: '+names.join(', ')+'.'+(unavailable.length?' Нет подходящих поштучных бусин: '+unavailable.join(', ')+'.':'')+
+    byId('suggestions').textContent='По дате: '+names.join(', ')+'.'+(unavailable.length?' Нет подходящих круглых бусин указанных размеров: '+unavailable.join(', ')+'.':'')+
       (design.size?' Эскиз обновлён.':' Попробуйте выбрать бусину вручную.');
     byId('bead-result').textContent='';
     choices();
