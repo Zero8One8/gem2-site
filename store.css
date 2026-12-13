@@ -346,6 +346,7 @@ main h1,main h2,main h3{font-weight:400}
 
 /* Compact storefront and two distinct preview modes */
 :root{font-size:15px}
+.hero.hero-assembly{max-width:1240px;margin-inline:auto;padding-inline:4vw}
 .wrap,#atelier-home{max-width:1240px;padding:clamp(26px,3vw,42px) 4vw}
 main h1{font-size:clamp(34px,4vw,60px)}
 main h2,#atelier-home h2{font-size:clamp(29px,3vw,42px)}
@@ -358,15 +359,15 @@ main h3{font-size:clamp(20px,2vw,25px)}
 .header-actions{gap:12px}
 .header-actions a{font-size:14px;gap:5px}
 .header-actions svg{width:21px}
-.hero.hero-assembly .wrap{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 16px;padding:clamp(14px,2.3vh,26px) 4vw;max-width:1440px}
+.hero.hero-assembly .wrap{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 16px;padding:clamp(14px,2.3vh,26px) 0}
 .hero.hero-assembly .eyebrow{font-size:11px;margin:0;letter-spacing:.15em}
 .hero.hero-assembly h1{font-size:clamp(30px,3vw,44px);text-wrap:balance}
 .hero.hero-assembly p:not(.eyebrow){font-size:15px;line-height:1.4;max-width:720px;margin:0}
 .hero.hero-assembly .actions{grid-column:2;grid-row:1/4;margin:0;gap:8px}
 .hero.hero-assembly .actions .button{font:500 15px system-ui;padding:9px 15px;min-height:42px}
 .hero.hero-assembly .actions .button:not(.primary){background:transparent;color:var(--accent);border-color:var(--surface-outline)}
-.hero-visual{margin:auto;width:min(94%,1200px,114svh);aspect-ratio:1.95;border-radius:12px;box-shadow:0 5px 16px #42291514}
-.hero-visual #home-bracelet{width:45%}
+.hero-visual{margin:auto;width:100%;max-height:58svh;aspect-ratio:1.95;border-radius:12px;box-shadow:0 5px 16px #42291514}
+.hero-visual #home-bracelet{width:min(45%,51svh)}
 .stone-picks img{mix-blend-mode:normal}
 .stone-picks a{border:1px solid var(--surface-outline);background:var(--paper)}
 .stone-discovery{grid-template-columns:1fr 1.65fr}
@@ -399,13 +400,13 @@ footer a:hover{color:white}
  .header-actions{gap:5px}
 }
 @media(max-width:820px){
- .hero.hero-assembly .wrap{display:flex;align-items:center;gap:8px;padding:18px 4vw}
+ .hero.hero-assembly .wrap{display:flex;align-items:center;gap:8px;padding:18px 0}
  .hero.hero-assembly h1{font-size:clamp(28px,6vw,38px)}
  .hero.hero-assembly .actions{flex-direction:row;justify-content:center;gap:6px}
  .hero.hero-assembly .actions .button{font-size:14px;padding:8px 12px}
  .hero.hero-assembly p:not(.eyebrow){font-size:14px;max-width:500px;text-wrap:balance}
- .hero-visual{width:min(94%,92svh);aspect-ratio:1.5}
- .hero-visual #home-bracelet{width:58%}
+ .hero-visual{max-height:61svh;aspect-ratio:1.5}
+ .hero-visual #home-bracelet{width:min(58%,47svh)}
  .stone-discovery{grid-template-columns:100%;gap:15px}
  .studio .jewel-board .bracelet{width:min(80%,265px)}
  .studio .controls .design-line a{display:grid;grid-template-columns:60px 30px 1fr}
@@ -436,7 +437,6 @@ footer a:hover{color:white}
  .site-header .header-inner nav{font-size:13px;gap:6px}
  footer{font-size:13px}
 }
-.hero.hero-assembly .wrap{max-width:min(1320px,calc(114svh + 8vw))}
 .hero.hero-assembly h1{font-size:clamp(29px,min(3vw,5svh),44px)}
 .hero.hero-assembly p:not(.eyebrow),.stone-discovery .muted,.feature p:not(.eyebrow),footer a,footer p{font-weight:400}
 @media(min-width:821px) and (max-height:820px){.hero.hero-assembly .actions{flex-direction:column;align-items:stretch}}
@@ -449,7 +449,7 @@ footer a:hover{color:white}
  .hero.hero-assembly h1{font-size:25px}
  .hero.hero-assembly p:not(.eyebrow){font-size:13px}
  .hero.hero-assembly .actions{flex-direction:column}
- .hero-visual{width:min(94%,106svh);aspect-ratio:1.95}
+ .hero-visual{max-height:54svh;aspect-ratio:1.95}
 }
 
 #preview-example[hidden],.form label[hidden] {display:none}
