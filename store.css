@@ -453,3 +453,70 @@ footer a:hover{color:white}
 }
 
 #preview-example[hidden],.form label[hidden] {display:none}
+
+/* Storefront palette */
+:root {
+  --ink:#76518c;
+  --muted:#69467e;
+  --accent:#49205f;
+  --lilac:#e3d3f4;
+  --surface-outline:#91661f;
+  --line:var(--surface-outline);
+  --violet:#673495;
+  --lavender:#e7daf7;
+}
+.site-header .topline {
+  background:var(--lavender);
+  color:var(--accent);
+  font-weight:750;
+  border-bottom:1px solid var(--line);
+}
+.header-inner .brand,.header-inner .brand span,.header-actions a,.site-header nav a {
+  color:var(--accent);
+  font-weight:700;
+}
+.header-inner .brand small {color:var(--muted);font-weight:700}
+.hero.hero-assembly,.hero.hero-assembly p:not(.eyebrow),.gem-selection,.gem-tools,
+.gem-tools select,.feature,.studio .controls label,.studio .controls .form label {
+  color:var(--ink);
+}
+.hero.hero-assembly h1 em,.hero.hero-assembly .eyebrow,.eyebrow,
+.feature .eyebrow,.gem-selection .eyebrow,.card-content .price,#goods-track .price,
+.breadcrumbs a,.design-line small,.status,.studio .status,.studio #design-status {
+  color:var(--accent);
+  font-weight:750;
+}
+main h1,main h2,main h3,.hero.hero-assembly h1 {color:var(--ink)}
+main :is(.muted,.subtle),.feature .muted,.hero.hero-assembly p:not(.eyebrow),
+.studio .stage .muted,.studio .controls .muted,.status.unavailable {
+  color:var(--muted);
+  font-weight:600;
+}
+main :is(input,textarea,select,button) {color:var(--ink);accent-color:var(--violet)}
+main :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+main :is(input,textarea,select,.button,.notice,.jewel-board,.design-dialog,.design-line),
+.design-dialog .jewel-board,.gem-selection,.site-header .header-inner,
+.hero-assembly #replay-bracelet {border-color:var(--surface-outline)}
+.hero-visual {outline:1px solid var(--line);outline-offset:-1px}
+.category-list a {color:var(--ink);font-weight:650}
+.category-list a:first-child,.category-list a:hover {background:var(--lavender);color:var(--accent);box-shadow:inset 0 0 0 1px var(--line)}
+.category-list a[aria-current],.button.primary,.hero-assembly .button.primary,
+.studio .button.primary,.gem-tabs [aria-pressed=true],.diameters [aria-pressed=true] {
+  background:var(--violet);
+  color:#fff;
+  font-weight:700;
+  border-color:var(--line);
+  box-shadow:inset 0 0 0 1px var(--line);
+}
+.category-list a[aria-current]:hover,.button.primary:hover,.hero-assembly .button.primary:hover,
+.studio .button.primary:hover {background:var(--accent);color:#fff}
+.hero.hero-assembly .actions .button,.button:not(.primary),
+.studio .button:not(.primary),.gem-tabs button[aria-pressed=false] {font-weight:700}
+.button:not(.primary),.studio .button:not(.primary),.diameters button:not([aria-pressed=true]),
+.gem-tabs button[aria-pressed=false] {color:var(--accent);border-color:var(--line)}
+.gem-tools input {accent-color:var(--violet)}
+footer {background:#30183f;color:#efe6fa}
+footer a,footer p {font-weight:550}
+@media(max-width:480px){
+  .catalog-layout .filters label:has(#sort),.catalog-layout .filters label:has(#sub){grid-column:1/-1}
+}
