@@ -514,7 +514,7 @@ const roundDiameters = [6,8,10,12,14];
 function beadSize(product) {
   if(isBead(product)){
     if(!/(?:^|\s)(?:шар|круглая)(?:\s|$)/iu.test(product.name)) return null;
-    const exact = value => String(value).replace(/\s+/g,'').match(/(?:^|[^\d.,*хx×±+–—-])(\d+)мм/iu);
+    const exact = value => String(value).trim().match(/(?:^|(?<![\d\s.,*×±+–—-])(?<!\d[хx])\s+)(\d+)\s*мм/iu);
     const diameter = Number(exact(product.name)?.[1]);
     if(!roundDiameters.includes(diameter)) return null;
     if(product.size && Number(exact(product.size.trim())?.[1])!==diameter) return null;
