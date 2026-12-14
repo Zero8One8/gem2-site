@@ -538,3 +538,16 @@ footer a,footer p {font-weight:550}
 #clasp-note:empty{display:none}
 #chain-mm{color:var(--accent)}
 .studio .design-line:has(.source-photo):not(:has(.material-swatch)) a{grid-template-columns:56px 1fr}
+
+.stage #bracelet{pointer-events:auto;user-select:none}
+.jewel-board .bracelet{rotate:var(--turn,0deg)}
+.stage #bracelet .bead{touch-action:none;cursor:grab;pointer-events:auto;rotate:none}
+.stage #bracelet .bead:active{cursor:grabbing}
+#ring-tools{width:100%;text-align:center}
+#ring-tools label{display:flex;align-items:center;justify-content:center;gap:16px;font-size:14px}
+#ring-tools input{width:58%;accent-color:var(--violet);height:32px}
+#ring-tools>div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+.studio #ring-tools button{font-size:13px;padding:7px 10px;min-height:39px;width:auto}
+#ring-tools small{display:block;font-size:13px;line-height:1.45}
+#design-large canvas{display:block;width:100%;border-radius:12px;margin-top:14px}
+.clasp-art{filter:drop-shadow(0 .8px .6px #34191788) drop-shadow(1px 2px 2px #5d301626)}

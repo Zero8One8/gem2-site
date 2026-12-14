@@ -28,14 +28,17 @@ export async function mount(card,scatter){
         void main(){
           vec3 N=normalize(n),V=normalize(v),L=normalize(vec3(-.48,.68,.75));
           vec2 uv=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*N.xy;
-          vec3 col=texture2D(atlas,center+.089*uv).rgb;
+          vec3 col=texture2D(atlas,center+.089*uv*(1.-.18*N.z)).rgb;
           float diff=max(0.,dot(N,L)),rim=pow(1.-max(dot(N,V),0.),3.);
           vec3 R=reflect(-V,N);
-          float spec=pow(max(0.,dot(R,L)),42.);
+          vec2 q=(R-L).xy;
+          float windowLight=exp(-dot(q*q,q*q*vec2(760.,115.)));
+          float spec=.60*windowLight+.54*pow(max(0.,dot(R,L)),29.);
+          float glow=pow(max(0.,dot(N,normalize(vec3(.4,-.7,.51)))),8.);
           float glint=pow(max(0.,dot(R,normalize(vec3(.6,.55,.5)))),95.);
           col=mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.25);
-          col*=.76+.42*diff;
-          col+=.25*rim+.68*spec+.32*glint+vec3(.13,.06,.015)*max(0.,-N.y);
+          col*=.65+.47*diff+.18*glow;
+          col+=.21*rim+.73*spec+.22*glint+vec3(.13,.06,.015)*max(0.,-N.y);
           gl_FragColor=vec4(col,1.);
         }`
     });
@@ -43,7 +46,7 @@ export async function mount(card,scatter){
     const shadow=new T.Mesh(shadeGeo,new T.ShaderMaterial({
       transparent:true,depthWrite:false,uniforms:{opacity:{value:1}},
       vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:'varying vec2 u;uniform float opacity;void main(){float d=length(u-.5);gl_FragColor=vec4(.11,.032,.012,opacity*(.52*exp(-32.*d*d)+.35*exp(-11.*d*d)));}'
+      fragmentShader:'varying vec2 u;uniform float opacity;void main(){float d=length(u-.5);gl_FragColor=vec4(.11,.032,.012,opacity*(.63*exp(-33.*d*d)+.28*exp(-14.*d*d))*(1.-smoothstep(.36,.5,d)));}'
     }));
     scene.add(gem,shadow);
     return {gem,shadow,offsetWidth:82};
@@ -76,8 +79,9 @@ export async function mount(card,scatter){
       y+=entry*(1.6-Math.min(1,entry)*.62);
       const z=radius+Math.min(.45,entry*.32)+lerp(p.lift,b.lift)+.028*Math.sin(close*Math.PI);
       gem.position.set(T.MathUtils.lerp(x,ring*Math.cos(a),close),T.MathUtils.lerp(y,-ring*Math.sin(a),close),z);
-      gem.material.uniforms.turn.value=i*.67+(lerp(p.angle,b.angle)*.017+entry*2.2)*(1-close);
+      gem.material.uniforms.turn.value=i*.67+(lerp(p.angle,b.angle)*.017+entry*2.2)+close*Math.sin(a)*1.6;
       shadow.position.set(gem.position.x+.009+z*.065,gem.position.y-.013-z*.09,.001);
+      shadow.scale.setScalar(1+Math.min(.9,(z-radius)*3.5));
       shadow.material.uniforms.opacity.value=radius/z;
     });
     renderer.render(scene,camera);

@@ -111,7 +111,7 @@ function home() {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (!Element.prototype.animate) return;
   let autoplay, engine, run=0;
-  const ready=import(new URL('gem-scene.mjs?v=41',document.querySelector('script[src*="store.js"]').src))
+  const ready=import(new URL('gem-scene.mjs?v=52',document.querySelector('script[src*="store.js"]').src))
     .then(module=>module.mount(visual,scatterHeroStones))
     .then(controller=>engine=controller).catch(()=>null);
   function play() {
@@ -624,6 +624,19 @@ function remember(cache,key,value,limit){
   cache.set(key,value);
   return value;
 }
+const mineralLibrary=new Image();
+mineralLibrary.src=new URL('bracelet-mineral-textures.webp',document.querySelector('script[src*="store.js"]').src);
+async function mineralDetail(p){
+  const index=beadMaterials.findIndex(re=>re.test(normalize(p.name)));
+  if(index<0)return null;
+  await mineralLibrary.decode();
+  const [x,y]=beadTextureCenters[index];
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=112;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(mineralLibrary,x-100,y-100,200,200,0,0,112,112);
+  return ctx.getImageData(0,0,112,112).data;
+}
 function sampleStone(product){
   if(stoneSamples.has(product.id))return stoneSamples.get(product.id);
   const task=(async()=>{
@@ -657,7 +670,17 @@ function sampleStone(product){
     }
     return pixels;
   })().catch(()=>null);
-  return remember(stoneSamples,product.id,task,40);
+  return remember(stoneSamples,product.id,Promise.all([task,mineralDetail(product).catch(()=>null)]).then(([photo,detail])=>{
+    if(!photo||!detail)return photo||detail;
+    // Transfer grain as luminance only, preserving the product's own colour.
+    let mean=0;
+    for(let i=0;i<detail.length;i+=4)mean+=(detail[i]+2*detail[i+1]+detail[i+2])/detail.length;
+    for(let i=0;i<detail.length;i+=4){
+      const grain=((detail[i]+2*detail[i+1]+detail[i+2])*.25-mean)*.36;
+      for(let c=0;c<3;c++)photo[i+c]+=grain;
+    }
+    return photo;
+  }),48);
 }
 function sphere(product,pixels,variant){
   const name=normalize(product.name);
@@ -669,13 +692,13 @@ function sphere(product,pixels,variant){
   const canvas=document.createElement('canvas'),size=128;
   canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d'),out=ctx.createImageData(size,size);
-  const scale=49-variant%4*2;
+  const scale=46-variant%4*3;
   for(let i=0;i<size*size;i++){
     const x=(i%size+.5)/64-1,y=(Math.floor(i/size)+.5)/64-1;
     const z=Math.sqrt(Math.max(0,1-x*x-y*y));
     const bend=scale*(1-.24*z);
-    const u=Math.round(55+4*sin+bend*(x*cos-y*sin));
-    const v=Math.round(55+4*cos+bend*(y*cos+x*sin));
+    const u=Math.round(55+8*sin+bend*(x*cos-y*sin));
+    const v=Math.round(55+8*cos+bend*(y*cos+x*sin));
     const j=4*(v*112+u);
     const diffuse=Math.max(0,.77*z-.48*y-.42*x);
     const rim=(1-z)**3;
@@ -683,10 +706,12 @@ function sphere(product,pixels,variant){
     const fill=translucent ? .29*Math.exp(-6*((x-.33)**2+(y-.51)**2)):0;
     const light=.44+.55*diffuse+.19*z+fill+band;
     const highlight=(x+.28)**2+(y+.36)**2;
+    const windowLight=Math.exp(-((x+.29+y*.17)**4*18000+(y+.37)**4*2600));
+    const edgeLight=Math.exp(-100*(z-.48)**2)*Math.max(0,-x-y);
     const gloss=matte ? .08 : pearl ? .46 : .82;
-    const specular=gloss*(1.08*Math.exp(-130*highlight)+.34*Math.exp(-22*highlight)
+    const specular=gloss*(.74*windowLight+.48*Math.exp(-85*highlight)+.22*Math.exp(-14*highlight)+.19*edgeLight
       +.24*Math.exp(-75*((x-.42)**2+(y+.53)**2)));
-    const reflection=.31*rim+.10*Math.exp(-65*(z-.33)**2)*Math.max(0,y);
+    const reflection=.21*rim+.10*Math.exp(-65*(z-.33)**2)*Math.max(0,y);
     for(let c=0;c<3;c++){
       const raw=pixels?pixels[j+c]:[194,162,209][c];
       const base=raw>215?215+(raw-215)*.45:raw;
@@ -774,7 +799,7 @@ function claspSVG(fitting,parts,radius,scale,gap){
     const shape=metalPart(part);
     const mirrored=part.kind==='hook'&&i===0&&parts.length>1;
     return '<g transform="translate('+x+' '+y+') rotate('+mid*180/Math.PI+') scale('+size+' '+size+') translate(-50 0)'+(mirrored?' translate(100 0) scale(-1 1)':'')+'">'+
-      [colors[0],colors[1],colors[3],colors[2]].map((c,j)=>'<g stroke="'+c+'" stroke-width="'+stroke*[1.32,1,.52,.24][j]+'" transform="translate(0 '+stroke*[0,-.04,.12,-.24][j]+')">'+shape+'</g>').join('')+'</g>';
+      [colors[0],colors[1],colors[3],colors[2],'#fffaf0'].map((c,j)=>'<g stroke="'+c+'" stroke-width="'+stroke*[1.28,1,.52,.32,.12][j]+'" transform="translate(0 '+stroke*[0,-.04,.18,-.21,-.32][j]+')">'+shape+'</g>').join('')+'</g>';
   }).join('');
   return '<svg viewBox="0 0 100 100" class="clasp-art" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><title>'+esc(fitting.name)+'</title>'+markup+'</svg>';
 }
@@ -859,6 +884,11 @@ function constructorPage(host=null) {
         <div class="bracelet drilled-beads" id="bracelet" role="img" aria-label="Эскиз браслета"></div>
         <div class="board-caption"><p id="design-count" aria-live="polite"></p><div id="design-palette" class="design-palette"></div></div>
       </div>
+      <div id="ring-tools" hidden>
+        <label>Поворот <input type="range" id="ring-turn" min="-180" max="180" value="0"></label>
+        <div><button type="button" class="button" id="ring-wrist">На руке</button><button type="button" class="button" id="ring-png">Скачать PNG</button><button type="button" class="button" id="reset-ring">Сбросить вид</button></div>
+        <small>Перетащите бусину на другую, чтобы поменять их местами.</small>
+      </div>
       <button type="button" id="preview-example" class="button">Показать пример браслета</button>
       <p class="muted sketch-note">Фактура подобрана по типу минерала. Форма и оттенок конкретной бусины могут отличаться.</p>
       <button type="button" id="enlarge-design" class="button">Рассмотреть крупнее</button>
@@ -872,7 +902,7 @@ function constructorPage(host=null) {
 
       <form class="form" id="bead-form">
         <div class="diameters" aria-label="Размер бусины"><button type="button" aria-pressed="true" data-mm="">Все</button>${roundDiameters.map(d=>'<button type="button" aria-pressed="false" data-mm="'+d+'">'+d+' мм</button>').join('')}</div>
-        <label>Найти бусину<input type="search" id="bead-search" placeholder="Например, гранат 8 мм"></label>
+        <label>Найти бусину<input type="search" id="bead-search" placeholder="Например, аметист 14 мм"></label>
         <label>Круглая бусина из каталога<select id="bead-select"></select></label>
         <button class="button" type="submit" id="add-bead">Добавить в сочетание</button>
         <p id="bead-result" class="muted" role="status"></p>
@@ -955,6 +985,132 @@ function constructorPage(host=null) {
     const total=sum([...quantities].map(([id,qty])=>inventory.get(id).price*qty));
     return {wrist,target,sequence,fittingSize,length:length+(sequence.length?fittingSize:0),quantities,shortages,total,fitting,valid:allowance!==null};
   }
+  const ringNode=byId('bracelet');
+  let arranged=[],custom=read('manual-order',{}),signature='',drag=null;
+  const turn=byId('ring-turn');
+  turn.oninput=()=>ringNode.style.setProperty('--turn',turn.value+'deg');
+  function swap(a,b){
+    if(a===b||!arranged[a]||!arranged[b])return;
+    const ids=arranged.map(p=>p.id);
+    [ids[a],ids[b]]=[ids[b],ids[a]];
+    custom={signature,ids};
+    write('manual-order',custom);
+    render();
+  }
+  ringNode.onkeydown=e=>{
+    const bead=e.target.closest('[data-gem]');
+    if(!bead||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();
+    const i=[...ringNode.querySelectorAll('[data-gem]')].indexOf(bead);
+    const j=(i+arranged.length+(e.key==='ArrowLeft'?-1:1))%arranged.length;
+    swap(i,j);
+    ringNode.querySelectorAll('[data-gem]')[j].focus({preventScroll:true});
+  };
+  ringNode.onpointerdown=e=>{
+    const bead=e.target.closest('[data-gem]');
+    if(!bead||!e.isPrimary||e.button!==0)return;
+    const nodes=[...ringNode.querySelectorAll('[data-gem]')];
+    drag={bead,nodes,x:e.clientX,y:e.clientY,id:e.pointerId};
+    ringNode.setPointerCapture(e.pointerId);
+    bead.style.zIndex=5;
+  };
+  ringNode.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const angle=-turn.value*Math.PI/180,x=e.clientX-drag.x,y=e.clientY-drag.y;
+    drag.bead.style.translate=(x*Math.cos(angle)-y*Math.sin(angle))+'px '+(x*Math.sin(angle)+y*Math.cos(angle))+'px';
+  };
+  ringNode.onlostpointercapture=ringNode.onpointercancel=ringNode.onpointerup=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const {bead,nodes}=drag;
+    drag=null;
+    bead.style.translate=bead.style.zIndex='';
+    if(e.type!=='pointerup')return;
+    const target=nodes.findIndex(n=>{
+      const r=n.getBoundingClientRect();
+      return Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)<r.width*.65;
+    });
+    swap(nodes.indexOf(bead),target);
+  };
+  byId('reset-ring').onclick=()=>{
+    custom={};write('manual-order',custom);turn.value=0;turn.oninput();render();
+  };
+  async function illustration(wristView){
+    const clone=ringNode.cloneNode(true);
+    const list=arranged.slice(),angle=turn.value*Math.PI/180;
+    const caption=byId('design-count').textContent;
+    const wrist=Number(byId('size').value);
+    const canvas=document.createElement('canvas');
+    canvas.width=1200; canvas.height=wristView?880:1400;
+    const ctx=canvas.getContext('2d');
+    const bg=ctx.createLinearGradient(0,0,1050,1300);
+    bg.addColorStop(0,'#fffcf6');bg.addColorStop(1,'#f1e3d5');
+    ctx.fillStyle=bg;ctx.fillRect(0,0,1200,1400);
+    function label(text,y,size){
+      ctx.fillStyle='#48285b';ctx.textAlign='center';ctx.font=size+'px Georgia, serif';
+      ctx.fillText(text,600,y,1100);
+    }
+    const sprites=await Promise.all(list.map(async(p,i)=>{
+      const variant=+clone.querySelectorAll('[data-gem]')[i].dataset.variant;
+      const img=new Image();
+      img.src=beadRenders.get(p.id+'-'+variant)||sphere(p,await sampleStone(p),variant);
+      await img.decode();return img;
+    }));
+    function stone(i,x,y,d){
+      ctx.save();ctx.beginPath();ctx.arc(x,y,d/2,0,2*Math.PI);
+      ctx.shadowColor='#40201387';ctx.shadowBlur=d*.13;ctx.shadowOffsetY=d*.08;
+      ctx.fillStyle='#573925';ctx.fill();ctx.clip();ctx.shadowColor='transparent';
+      ctx.drawImage(sprites[i],x-d/2,y-d/2,d,d);ctx.restore();
+    }
+    if(wristView){
+      const skin=ctx.createLinearGradient(220,0,980,0);
+      ['#9f6349','#de9f77','#efbc97','#e7ad83','#b77556','#82503f'].forEach((c,i)=>skin.addColorStop(i/5,c));
+      ctx.fillStyle=skin;
+      ctx.beginPath();ctx.moveTo(155,0);ctx.bezierCurveTo(330,320,233,625,202,880);
+      ctx.lineTo(998,880);ctx.bezierCurveTo(970,635,864,330,1045,0);ctx.fill();
+      const mm=700*Math.PI/(wrist*10);
+      // Project the outward half of the strand, centred opposite the clasp.
+      const visible=[],middle=sum(list.map(p=>p.diameter))/2;
+      let arc=0;
+      for(const [i,p] of list.entries()){
+        const distance=arc+p.diameter/2-middle;
+        arc+=p.diameter;
+        const a=distance/(wrist*10/(2*Math.PI)+7);
+        if(Math.abs(a)<Math.PI/2)visible.push({i,a});
+      }
+      for(const {i,a} of visible.sort((a,b)=>Math.abs(b.a)-Math.abs(a.a))){
+        const d=mm*list[i].diameter;
+        stone(i,600+(350+d*.28)*Math.sin(a),399+75*Math.cos(a),d*(.9+.12*Math.cos(a)));
+      }
+      return canvas;
+    }
+    label('101   G E M',104,44);
+    ctx.save();ctx.translate(600,690);ctx.rotate(angle);
+    const svg=clone.querySelector('svg');
+    if(svg){
+      svg.setAttribute('width',1100);svg.setAttribute('height',1100);
+      const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      await img.decode();ctx.drawImage(img,-550,-550,1100,1100);
+    }
+    ctx.restore();
+    clone.querySelectorAll('[data-gem]').forEach((n,i)=>{
+      const val=k=>11*parseFloat(n.style.getPropertyValue('--'+k));
+      const x=val('x')-550,y=val('y')-550;
+      stone(i,600+x*Math.cos(angle)-y*Math.sin(angle),690+x*Math.sin(angle)+y*Math.cos(angle),val('width'));
+    });
+    label(caption,1315,34);
+    return canvas;
+  }
+  byId('ring-png').onclick=async()=>{
+    const link=document.createElement('a');
+    link.href=(await illustration(false)).toDataURL();link.download='101-gem.png';link.click();
+  };
+  byId('ring-wrist').onclick=async()=>{
+    const view=byId('design-large');
+    view.replaceChildren(await illustration(true));
+    const note=document.createElement('p');
+    note.textContent='Условный вид сверху · обхват '+byId('size').value+' см. Видна лицевая часть браслета. Посадка приблизительная.';
+    view.append(note);byId('design-dialog').showModal();
+  };
   let firstRender=true;
   function render() {
     const {wrist,target,sequence,length,fittingSize,quantities,shortages,total,fitting,valid}=calculate();
@@ -972,7 +1128,17 @@ function constructorPage(host=null) {
     const order=new Map([...design].map((id,index)=>[id,index]));
     const arrangement=byId('arrangement').value;
     const displayed=arrangement==='grouped' ? [...sequence].sort((a,b)=>order.get(a.id)-order.get(b.id)) : sequence;
-    byId('bracelet').innerHTML=drawBracelet(displayed,fitting,fittingSize);
+    signature=arrangement+':'+displayed.map(p=>p.id).join(',');
+    arranged=custom?.signature===signature && Array.isArray(custom.ids) &&
+      [...custom.ids].sort().join(',')===displayed.map(p=>p.id).sort().join(',')
+      ? custom.ids.map(id=>beadMap.get(id)) : displayed;
+    byId('ring-tools').hidden=!arranged.length;
+    ringNode.innerHTML=drawBracelet(arranged,fitting,fittingSize);
+    ringNode.setAttribute('role','group');
+    ringNode.querySelectorAll('[data-gem]').forEach((node,i)=>{
+      node.tabIndex=0;
+      node.setAttribute('aria-label',(i+1)+'. '+arranged[i].name+'. Стрелки влево и вправо меняют порядок.');
+    });
     byId('design-palette').innerHTML=[...design].map(id=>{
       const product=beadMap.get(id);
       return '<span class="palette-label">'+materialSwatch(product,true)+'<span>'+esc(product.stone || product.categories.find(parts=>parts[1])?.[1] || product.name)+'</span></span>';
@@ -1051,10 +1217,11 @@ function constructorPage(host=null) {
   };
   byId('birth').oninput=()=>byId('birth').removeAttribute('aria-invalid');
   byId('size').oninput=render;
-  byId('arrangement').onchange=render;
+  byId('arrangement').onchange=()=>{custom={};write('manual-order',custom);render()};
   byId('enlarge-design').onclick=()=>{
     const board=byId('jewel-board').cloneNode(true);
     board.removeAttribute('id');
+    board.querySelectorAll('[tabindex]').forEach(n=>n.removeAttribute('tabindex'));
     board.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
     board.querySelectorAll('[aria-live]').forEach(node=>node.removeAttribute('aria-live'));
     byId('design-large').replaceChildren(board);
@@ -1094,6 +1261,7 @@ function constructorPage(host=null) {
     }
   };
   byId('clear-design').onclick=()=>{
+    custom={};write('manual-order',custom);turn.value=0;turn.oninput();
     design.clear();byId('fitting').value='';byId('bead-result').textContent='Сочетание очищено.';choices();render();byId('bead-search').focus();
   };
   byId('design-cart').onclick=()=>{
@@ -1110,6 +1278,7 @@ function constructorPage(host=null) {
   byId('download-design').onclick=()=>{
     const {wrist,length,quantities,total,fitting,fittingSize}=calculate();
     const lines=['101 GEM — состав браслета','Обхват: '+number.format(wrist)+' см','Расчётная длина: '+number.format(length/10)+' см',...(fitting?['Рабочая длина замка: '+number.format(fittingSize)+' мм']:[]),...[...quantities].map(([id,qty])=>inventory.get(id).name+' — '+qty+' шт.'),'Итого: '+money.format(total)];
+    lines.push('Порядок бусин по часовой стрелке',...arranged.map((p,i)=>(i+1)+'. '+p.name));
     const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
     const link=document.createElement('a');link.href=url;link.download='101-gem-bracelet.txt';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
