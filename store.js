@@ -55,6 +55,7 @@ function readBag() {
 }
 function updateCount() {
   byId('bag-count').textContent = [...bag.values()].reduce((sum, qty) => sum + qty, 0);
+  if(byId('total53'))byId('total53').textContent=bag.size?byId('bag-count').textContent:'';
 }
 function changeBag(id, quantity) {
   const stock = Math.floor(inventory.get(id)?.stock || 0);
@@ -63,14 +64,193 @@ function changeBag(id, quantity) {
   else bag.delete(id);
   write('bag', [...bag]);
   updateCount();
+  const counter=byId('bag-count');
+  counter.classList.remove('pulse53');void counter.offsetWidth;counter.classList.add('pulse53');
 }
 function availability(stock){
   if(stock<=0) return 'Нет в наличии';
   return stock>100000 ? 'В наличии' : 'В наличии · '+number.format(stock);
 }
+const storeLink=relative=>new URL(relative,new URL('.',document.querySelector('script[src*="store.js"]').src)).href;
+// Collections and exhibition use the same inventory and prices as the store.
+const library={
+  'Аметист':'Фиолетовая разновидность кварца. В одном кристалле могут соседствовать прозрачные и густо окрашенные зоны.',
+  'Агат':'Слои халцедона образуют тонкие ленты, дуги или концентрические кольца. Рисунок зависит от направления среза.',
+  'Малахит':'Зелёный минерал меди. На полированной поверхности видны волны и кольца разных оттенков зелёного.',
+  'Аквамарин':'Голубая или зеленовато-голубая разновидность берилла. За оттенок отвечают примеси железа.',
+  'Тигровый глаз':'Параллельные волокна создают подвижную светлую полосу. Она особенно хорошо заметна на округлой поверхности.',
+  'Флюорит':'Кристаллы часто имеют форму куба. На срезе одного образца могут чередоваться фиолетовые, зелёные и бесцветные зоны.',
+  'Нефрит':'Плотно переплетённые волокна придают нефриту необычную прочность. Тонкие края нередко просвечивают.',
+  'Лазурит':'Насыщенный синий камень часто соседствует с белым кальцитом и золотистыми вкраплениями пирита.',
+  'Сердолик':'Оранжево-красная разновидность халцедона. Тёплую окраску создают соединения железа.',
+  'Лунный камень':'Внутри полевого шпата свет рассеивается на тонких слоях. При повороте появляется мягкое белое или голубоватое сияние.',
+  'Кварц':'Минерал со стеклянным блеском. Включения и примеси меняют его прозрачность и цвет.',
+  'Цитрин':'Жёлтая разновидность кварца. Оттенки варьируются от светло-соломенного до медового.',
+  'Лабрадор':'Полевой шпат с цветными вспышками. Под разными углами на тёмном фоне проявляются синие, зелёные или золотистые полосы.',
+  'Гранат':'Группа минералов, среди которых встречаются бордовые, оранжевые и даже зелёные кристаллы.',
+  'Турмалин':'У одного кристалла могут быть разноцветные зоны. Цвет также меняется в зависимости от направления взгляда.',
+  'Пирит':'Сульфид железа с металлическим блеском. Часто образует кубы с тонкими параллельными штрихами на гранях.',
+  'Янтарь':'Ископаемая смола. Внутри иногда сохраняются пузырьки воздуха и крошечные фрагменты растений.',
+  'Обсидиан':'Вулканическое стекло, возникшее при быстром охлаждении лавы. На сколе видны гладкие дугообразные линии.',
+  'Гематит':'Оксид железа. Несмотря на стальной блеск отполированного камня, его порошок красно-бурый.',
+  'Яшма':'Плотная мелкозернистая порода с кварцем. Включения других минералов образуют пёстрые пятна и полосы.',
+  'Аммонит':'Раковина вымершего морского головоногого моллюска. Рассмотрите спираль и перегородки между камерами.',
+  'Морион':'Очень тёмный дымчатый кварц. На тонких краях иногда виден коричневый просвет.',
+  'Эвдиалит':'Красный или малиновый минерал, который часто встречается в виде ярких участков в более светлой или тёмной породе.',
+  'Хризоколла':'Минерал меди с голубыми и зелёными оттенками. В этом образце голубые участки соседствуют с зелёным малахитом.'
+};
+const exhibitNotes={'4922':'Аммонит','5408':'Морион','5419':'Эвдиалит','5449':'Хризоколла'};
+const photosOf=p=>p.photos.filter(k=>photoCache[k]).map(photoUrl);
+const collection=new Set(readList('keeps').filter(id=>typeof id==='string'));
+const destinations={atlas:'Энциклопедия',museum:'Музей',saved:'Моя коллекция'};
+const exploreUrl=view=>catalogUrl()+'?view='+view;
+const stoneUrl=name=>catalogUrl()+'?stone='+encodeURIComponent(name);
+const drawing={
+  home:'M3 11 12 3l9 8v10h-6v-7H9v7H3Z',
+  catalog:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  saved:'M12 21 3.9 13C-2 6 7 0 12 7 17 0 26 6 20.1 13Z',
+  ring:'M9 4a9 9 0 1 0 6 0M12 2l3 3-3 3-3-3Z',
+  bag:'M4 8h16l1 13H3ZM8 10V6a4 4 0 0 1 8 0v4',
+  lens:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M7 10h6M10 7v6'
+};
+const symbol=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+drawing[k]+'"/></svg>';
+function heart(p){
+  return '<button type="button" class="keep53" data-keep="'+esc(p.id)+'" aria-label="В коллекцию · '+esc(p.name)+'" aria-pressed="'+collection.has(p.id)+'">'+symbol('saved')+'</button>';
+}
+const activeView=path==='/catalog'?params.get('view'):'';
+function savedPage(){
+  const items=[...collection].reverse().map(id=>inventory.get(id)).filter(Boolean);
+  page(destinations.saved,'<p>Нажмите на сердце, чтобы сохранить товар или убрать его из коллекции. Подборка хранится в этом браузере.</p><div class="grid">'+items.map(card).join('')+'</div>'+(!items.length?'<p>Пока здесь пусто.</p>':'')+'<div class="actions">'+btn('Открыть каталог',catalogUrl(),true)+'</div>');
+}
+function photoViewer(p,host){
+  const photos=photosOf(p);
+  const missing=!photos.length;
+  if(missing)photos.push(picture(p));
+  host.innerHTML='<button class="frame53" aria-label="Увеличить фотографию" aria-pressed="false"><img alt="'+esc(p.name)+'">'+symbol('lens')+'</button><div class="strip53">'+photos.map((url,i)=>'<button aria-label="Ракурс '+(i+1)+'" data-i="'+i+'"><img src="'+esc(url)+'" alt=""></button>').join('')+'</div>';
+  const frame=host.firstElementChild,img=frame.firstElementChild;
+  if(missing){img.src=photos[0];frame.disabled=true;frame.querySelector('svg').remove();host.lastElementChild.hidden=true;return}
+  let index=0,start;
+  function show(i){
+    index=(i+photos.length)%photos.length;
+    img.src=photos[index];frame.setAttribute('aria-pressed','false');
+    host.querySelectorAll('[data-i]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.i)===index));
+  }
+  show(0);
+  function focusAt(e){
+    const r=frame.getBoundingClientRect();
+    img.style.transformOrigin=e.clientX?((e.clientX-r.left)/r.width*100)+'% '+((e.clientY-r.top)/r.height*100)+'%':'center';
+  }
+  frame.onpointermove=focusAt;
+  frame.onclick=e=>{focusAt(e);frame.setAttribute('aria-pressed',frame.getAttribute('aria-pressed')!=='true')};
+  frame.ontouchstart=e=>start=e.touches[0].clientX;
+  frame.ontouchend=e=>{const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>42){if(e.cancelable)e.preventDefault();show(index-Math.sign(dx))}};
+  host.lastElementChild.onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)};
+}
+function quickLook(p){
+  const dialog=byId('quick53');
+  const max=Math.max(0,Math.floor(p.stock)-(bag.get(p.id)||0));
+  dialog.innerHTML='<form method="dialog"><button class="button">Закрыть ×</button></form><div class="duo53"><div class="viewer53"></div><div><p class="eyebrow">'+esc(p.stone||p.categories[0]?.[0])+'</p><h2 id="quick-title">'+esc(p.name)+'</h2><p>'+esc([p.shape,p.size,p.color].filter(Boolean).join(' · '))+'</p><strong class="price">'+price(p)+(isBead(p)?' / шт.':'')+'</strong><p>'+availability(p.stock)+'</p><div class="actions">'+heart(p)+(max?'<button id="buy53" class="button primary">В корзину</button>':'')+'</div><p id="added53" role="status"></p>'+btn('Подробнее',productUrl(p))+'</div></div>';
+  photoViewer(p,dialog.querySelector('.viewer53'));
+  const buy=byId('buy53');
+  if(buy)buy.onclick=()=>{
+    changeBag(p.id,(bag.get(p.id)||0)+1);
+    buy.disabled=bag.get(p.id)>=Math.floor(p.stock);
+    byId('added53').innerHTML='В корзине · '+bag.get(p.id)+' шт. '+btn('Перейти',storeLink('personal/cart/'));
+  };
+  dialog.showModal();
+}
+function museumPage(){
+  const exhibits=products.filter(p=>p.categories.some(c=>c[0]==='Камни интерьерные')&&photosOf(p).length);
+  page(destinations.museum,'<p>Интерьерные камни из каталога · Жуковский</p><section id="exhibit53" class="duo53"></section>');
+  const stage=byId('exhibit53');
+  if(!exhibits.length){stage.textContent='Витрина обновляется.';return}
+  function show(i){
+    const p=exhibits[i],name=exhibitNotes[p.id]||p.stone;
+    stage.innerHTML='<div class="viewer53"></div><div><p class="eyebrow">ВИТРИНА · '+(i+1)+' / '+exhibits.length+'</p><h2>'+esc(name||p.name)+'</h2><p>'+esc(library[name]||p.description)+'</p><p class="muted">Нажмите на фото, чтобы рассмотреть детали. Меняйте ракурс миниатюрами или листайте фото пальцем.</p><div class="actions">'+heart(p)+btn('Карточка образца',productUrl(p))+'</div><div class="actions"><button class="button" id="back53">← Назад</button><button class="button primary" id="next53">Далее →</button></div></div>';
+    photoViewer(p,stage.firstElementChild);
+    byId('back53').onclick=()=>show((i+exhibits.length-1)%exhibits.length);
+    byId('next53').onclick=()=>show((i+1)%exhibits.length);
+    if(stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start'});
+  }
+  show(0);
+}
+function featuredMinerals(){
+  const entries=Object.keys(library).map(name=>{
+    const goods=products.filter(p=>p.stone===name&&photosOf(p).length);
+    const p=goods.find(p=>p.stock>0&&wholeBead(p)&&beadSize(p))||goods.find(p=>p.stock>0)||goods[0];
+    return p&&{name,p};
+  }).filter(Boolean);
+  return entries;
+}
+function atlasPage(){
+  const list=featuredMinerals().sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  page(destinations.atlas,'<p>Как узнать камень по цвету, блеску и рисунку</p><label class="find53">Поиск по названию или описанию<input type="search" id="filter53" placeholder="Например, кварц"></label><p id="hits53" role="status"></p><div class="grid" id="books53"></div>');
+  const input=byId('filter53');
+  function refresh(){
+    const hits=list.filter(({name})=>normalize(name+' '+library[name]).includes(normalize(input.value.trim())));
+    byId('hits53').textContent='Статей найдено · '+hits.length;
+    byId('books53').innerHTML=hits.map(({name,p})=>'<article class="book53"><a href="'+stoneUrl(name)+'"><img loading="lazy" alt="'+esc(name)+'" src="'+esc(picture(p))+'"></a><h2>'+esc(name)+'</h2><p>'+esc(library[name])+'</p>'+btn('В каталог →',stoneUrl(name))+'</article>').join('');
+  }
+  input.oninput=refresh;refresh();
+}
+function homeGallery(){
+  const list=featuredMinerals();
+  if(!list.length)return;
+  const {name,p}=list[Math.floor((Date.now()+10800000)/86400000)%list.length];
+  byId('minerals').insertAdjacentHTML('afterend','<section class="wrap"><div class="day53"><a href="'+stoneUrl(name)+'"><img loading="lazy" src="'+esc(picture(p))+'" alt="'+esc(name)+'"></a><div><p class="eyebrow">КАМЕНЬ ДНЯ</p><h2>'+esc(name)+'</h2><p>'+esc(library[name])+'</p><div class="actions">'+btn('Изделия из камня',stoneUrl(name),true)+btn('Энциклопедия',exploreUrl('atlas'))+btn('Музей',exploreUrl('museum'))+'</div></div></div></section>');
+}
+function visualFilters(){
+  const colors={'Белый':'#fffcf0','Черный':'#24202a','Синий':'#294da5','Желтый':'#edc455','Фиолетовый':'#7e49ad','Зеленый':'#23765d','Розовый':'#eba1ad','Голубой':'#92cce3','Коричневый':'#925646','Бежевый':'#e0c3aa','Разноцветный':'conic-gradient(#9c699c,#89bbb4,#ebbc76,#9c699c)'};
+  const filters=document.querySelector('.filters');
+  const group=document.createElement('div');group.className='chips53';
+  for(const [key,map] of [['color',colors],['stone',Object.fromEntries(['Аметист','Агат','Нефрит','Кварц','Цитрин','Лазурит'].map(n=>[n,null]))]]){
+    const select=byId(key);
+    for(const [name,color] of Object.entries(map)){
+      if(![...select.options].some(o=>o.value===name))continue;
+      const b=document.createElement('button');
+      b.type='button';b.title=name;b.setAttribute('aria-label',name);b.dataset.key=key;
+      if(color)b.style.background=color;else b.textContent=name;
+      b.onclick=()=>{select.value=select.value===name?'':name;select.dispatchEvent(new Event('input',{bubbles:true}))};
+      group.append(b);
+    }
+  }
+  filters.after(group);
+  const sync=()=>group.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',byId(b.dataset.key).value===b.title));
+  filters.addEventListener('input',sync);byId('reset').addEventListener('click',sync);sync();
+}
+function galleries(){
+  document.body.insertAdjacentHTML('beforeend','<dialog id="quick53" aria-labelledby="quick-title"></dialog>');
+  const links=Object.entries(destinations).map(([key,name])=>'<a href="'+exploreUrl(key)+'">'+name+'</a>').join('');
+  document.querySelector('footer').insertAdjacentHTML('beforeend','<nav class="links53" aria-label="Подборки">'+links+'</nav>');
+  const actions=document.querySelector('.header-actions');
+  actions?.insertAdjacentHTML('afterbegin','<a class="my53" href="'+exploreUrl('saved')+'" aria-label="Моя коллекция">'+symbol('saved')+'</a>');
+  const items=[['home','Главная',storeLink('')],['catalog','Каталог',catalogUrl()],['ring','Собрать',storeLink('constructor/')],['saved','Избранное',exploreUrl('saved')],['bag','Корзина',storeLink('personal/cart/')]];
+  document.body.insertAdjacentHTML('beforeend','<nav id="dock53" aria-label="Быстрый доступ">'+items.map(([k,label,href])=>'<a '+((k==='saved'?activeView==='saved':!(k==='catalog'&&activeView==='saved')&&new URL(href,location.href).pathname===location.pathname)?'aria-current="page"':'')+' href="'+href+'">'+symbol(k)+label+(k==='bag'?'<span id="total53"></span>':'')+'</a>').join('')+'</nav>');
+  updateCount();
+  if(path==='/')homeGallery();
+  if(byId('grid')&&byId('color')){
+    visualFilters();
+    document.querySelector('.catalog-layout').insertAdjacentHTML('beforebegin','<nav class="links53 explore53" aria-label="Открыть подборки">'+links+'</nav>');
+  }
+  if(byId('photo')){
+    const p=inventory.get(params.get('id'))||products.find(p=>p.original?.replace(/\/$/,'')===path);
+    if(p)document.querySelector('.detail .actions')?.insertAdjacentHTML('afterbegin',heart(p));
+  }
+  document.addEventListener('click',e=>{
+    const button=e.target.closest('[data-keep],[data-quick]');
+    if(!button)return;
+    if(button.dataset.quick){quickLook(inventory.get(button.dataset.quick));return}
+    const id=button.dataset.keep;
+    if(collection.has(id))collection.delete(id);else collection.add(id);
+    write('keeps',[...collection]);
+    document.querySelectorAll('[data-keep]').forEach(b=>b.setAttribute('aria-pressed',collection.has(b.dataset.keep)));
+    if(activeView==='saved')savedPage();
+  });
+}
+
 function card(product) {
   const url = productUrl(product);
-  return '<article class="card"><a class="card-image" href="'+url+'"><img loading="lazy" decoding="async" src="'+esc(picture(product))+'" alt="'+esc(product.name)+'"></a><div class="card-content"><p class="muted subtle">'+esc(product.stone || product.categories[0]?.[0])+'</p><h3><a href="'+url+'">'+esc(product.name)+'</a></h3><p class="price">'+price(product)+(isBead(product)?' / шт.':'')+'</p><p class="status '+(product.stock>0?'':'unavailable')+'">'+availability(product.stock)+'</p></div></article>';
+  return '<article class="card">'+heart(product)+'<a class="card-image" href="'+url+'"><img loading="lazy" decoding="async" src="'+esc(picture(product))+'" alt="'+esc(product.name)+'"></a><div class="card-content"><p class="muted subtle">'+esc(product.stone || product.categories[0]?.[0])+'</p><h3><a href="'+url+'">'+esc(product.name)+'</a></h3><p class="price">'+price(product)+(isBead(product)?' / шт.':'')+'</p><p class="status '+(product.stock>0?'':'unavailable')+'">'+availability(product.stock)+'</p><button class="button peek53" type="button" data-quick="'+esc(product.id)+'">'+symbol('lens')+'Быстрый просмотр</button></div></article>';
 }
 function sample(category) {
   return products.find(p => p.stock > 0 && p.photos.length && p.categories.some(([group])=>group===category));
@@ -290,7 +470,7 @@ function catalog() {
   byId('search').value = params.get('q') || '';
   let offset = 0;
   const perPage = 24;
-  const sorters = {stock:(a,b)=>Number(b.stock>0)-Number(a.stock>0),asc:(a,b)=>a.price-b.price,desc:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name,'ru')};
+  const sorters = {stock:(a,b)=>Number(b.stock>0)-Number(a.stock>0)||Number(b.photos.some(k=>photoCache[k]))-Number(a.photos.some(k=>photoCache[k])),asc:(a,b)=>a.price-b.price,desc:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name,'ru')};
   function render() {
     const query = normalize(byId('search').value).trim().split(/\s+/).filter(Boolean);
     const sub = byId('sub').value;
@@ -886,7 +1066,7 @@ function constructorPage(host=null) {
       </div>
       <div id="ring-tools" hidden>
         <label>Поворот <input type="range" id="ring-turn" min="-180" max="180" value="0"></label>
-        <div><button type="button" class="button" id="ring-wrist">На руке</button><button type="button" class="button" id="ring-png">Скачать PNG</button><button type="button" class="button" id="reset-ring">Сбросить вид</button></div>
+        <div><button type="button" class="button" id="ring-wrist">На руке</button><button type="button" class="button" id="ring-png">Скачать PNG</button><button type="button" class="button" id="gift-btn">Открытка</button><button type="button" class="button" id="reset-ring">Сбросить вид</button></div>
         <small>Перетащите бусину на другую, чтобы поменять их местами.</small>
       </div>
       <button type="button" id="preview-example" class="button">Показать пример браслета</button>
@@ -1062,11 +1242,18 @@ function constructorPage(host=null) {
       ctx.drawImage(sprites[i],x-d/2,y-d/2,d,d);ctx.restore();
     }
     if(wristView){
+      const hand=new Image();
+      hand.src=storeLink('wrist53.webp');
+      try{
+        await hand.decode();
+        ctx.drawImage(hand,160,323,900,660,0,0,1200,880);
+      }catch{
       const skin=ctx.createLinearGradient(220,0,980,0);
       ['#9f6349','#de9f77','#efbc97','#e7ad83','#b77556','#82503f'].forEach((c,i)=>skin.addColorStop(i/5,c));
       ctx.fillStyle=skin;
       ctx.beginPath();ctx.moveTo(155,0);ctx.bezierCurveTo(330,320,233,625,202,880);
       ctx.lineTo(998,880);ctx.bezierCurveTo(970,635,864,330,1045,0);ctx.fill();
+      }
       const mm=700*Math.PI/(wrist*10);
       // Project the outward half of the strand, centred opposite the clasp.
       const visible=[],middle=sum(list.map(p=>p.diameter))/2;
@@ -1079,7 +1266,7 @@ function constructorPage(host=null) {
       }
       for(const {i,a} of visible.sort((a,b)=>Math.abs(b.a)-Math.abs(a.a))){
         const d=mm*list[i].diameter;
-        stone(i,600+(350+d*.28)*Math.sin(a),399+75*Math.cos(a),d*(.9+.12*Math.cos(a)));
+        stone(i,600+(345+d*.16)*Math.sin(a),399+75*Math.cos(a),d*(.72+.30*Math.cos(a)));
       }
       return canvas;
     }
@@ -1103,6 +1290,35 @@ function constructorPage(host=null) {
   byId('ring-png').onclick=async()=>{
     const link=document.createElement('a');
     link.href=(await illustration(false)).toDataURL();link.download='101-gem.png';link.click();
+  };
+  byId('gift-btn').onclick=async()=>{
+    const host=byId('design-large');
+    const art=await illustration(false);
+    host.innerHTML='<div id="gift53"><label>Для кого<input maxlength="36" id="recipient53" placeholder="Например, для Анны"></label><label>Ваше пожелание<input id="wish53" maxlength="64" placeholder="Пусть каждый день приносит радость"></label><img alt="Готовая подарочная открытка"><a class="button primary" download="101-gem-card.png">Скачать открытку</a></div>';
+    const form=byId('gift53'),sheet=document.createElement('canvas');
+    const stones=unique(arranged.map(p=>p.stone||p.categories[0]?.[1]||p.name));
+    sheet.width=1200;sheet.height=1800;
+    const pen=sheet.getContext('2d');
+    function drawCard(){
+      pen.fillStyle='#fff9f1';pen.fillRect(0,0,1200,1800);
+      pen.drawImage(art,0,140,1200,1100,46,275,1108,1016);
+      pen.strokeStyle='#a17537';pen.lineWidth=3;pen.strokeRect(32,32,1136,1736);
+      function textLine(text,y,size,color='#4c245b'){
+        pen.font=size+'px Georgia, serif';pen.textAlign='center';pen.fillStyle=color;pen.fillText(text,600,y,1020);
+      }
+      textLine('1 0 1   G E M',114,31,'#886029');
+      textLine(byId('recipient53').value.trim()||'Для тебя',219,68);
+      textLine(byId('wish53').value.trim()||'Пусть каждый день приносит радость',1382,45);
+      textLine(stones.join('  ·  '),1490,40,'#846128');
+      const featured=stones.filter(n=>library[n]);
+      if(featured.length){
+        const notes=featured.map(n=>n+' · '+library[n].split('.')[0]);
+        const height=Math.min(75,210/notes.length);
+        notes.forEach((note,i)=>textLine(note,1540+height*(i+.65),Math.min(29,height*.79)));
+      }
+      form.querySelector('a').href=form.querySelector('img').src=sheet.toDataURL();
+    }
+    drawCard();let frame;form.oninput=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(drawCard)};byId('design-dialog').showModal();
   };
   byId('ring-wrist').onclick=async()=>{
     const view=byId('design-large');
@@ -1392,7 +1608,11 @@ async function startStore() {
         return;
       }
     }
-    route();
+    if(activeView==='saved')savedPage();
+    else if(activeView==='atlas')atlasPage();
+    else if(activeView==='museum')museumPage();
+    else route();
+    galleries();
     if(path==='/personal/cart')lightBeads(main);
   } catch(error) {
     console.error(error);
