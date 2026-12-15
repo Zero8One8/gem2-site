@@ -73,38 +73,12 @@ function availability(stock){
 }
 const storeLink=relative=>new URL(relative,new URL('.',document.querySelector('script[src*="store.js"]').src)).href;
 // Collections and exhibition use the same inventory and prices as the store.
-const library={
-  'Аметист':'Фиолетовая разновидность кварца. В одном кристалле могут соседствовать прозрачные и густо окрашенные зоны.',
-  'Агат':'Слои халцедона образуют тонкие ленты, дуги или концентрические кольца. Рисунок зависит от направления среза.',
-  'Малахит':'Зелёный минерал меди. На полированной поверхности видны волны и кольца разных оттенков зелёного.',
-  'Аквамарин':'Голубая или зеленовато-голубая разновидность берилла. За оттенок отвечают примеси железа.',
-  'Тигровый глаз':'Параллельные волокна создают подвижную светлую полосу. Она особенно хорошо заметна на округлой поверхности.',
-  'Флюорит':'Кристаллы часто имеют форму куба. На срезе одного образца могут чередоваться фиолетовые, зелёные и бесцветные зоны.',
-  'Нефрит':'Плотно переплетённые волокна придают нефриту необычную прочность. Тонкие края нередко просвечивают.',
-  'Лазурит':'Насыщенный синий камень часто соседствует с белым кальцитом и золотистыми вкраплениями пирита.',
-  'Сердолик':'Оранжево-красная разновидность халцедона. Тёплую окраску создают соединения железа.',
-  'Лунный камень':'Внутри полевого шпата свет рассеивается на тонких слоях. При повороте появляется мягкое белое или голубоватое сияние.',
-  'Кварц':'Минерал со стеклянным блеском. Включения и примеси меняют его прозрачность и цвет.',
-  'Цитрин':'Жёлтая разновидность кварца. Оттенки варьируются от светло-соломенного до медового.',
-  'Лабрадор':'Полевой шпат с цветными вспышками. Под разными углами на тёмном фоне проявляются синие, зелёные или золотистые полосы.',
-  'Гранат':'Группа минералов, среди которых встречаются бордовые, оранжевые и даже зелёные кристаллы.',
-  'Турмалин':'У одного кристалла могут быть разноцветные зоны. Цвет также меняется в зависимости от направления взгляда.',
-  'Пирит':'Сульфид железа с металлическим блеском. Часто образует кубы с тонкими параллельными штрихами на гранях.',
-  'Янтарь':'Ископаемая смола. Внутри иногда сохраняются пузырьки воздуха и крошечные фрагменты растений.',
-  'Обсидиан':'Вулканическое стекло, возникшее при быстром охлаждении лавы. На сколе видны гладкие дугообразные линии.',
-  'Гематит':'Оксид железа. Несмотря на стальной блеск отполированного камня, его порошок красно-бурый.',
-  'Яшма':'Плотная мелкозернистая порода с кварцем. Включения других минералов образуют пёстрые пятна и полосы.',
-  'Аммонит':'Раковина вымершего морского головоногого моллюска. Рассмотрите спираль и перегородки между камерами.',
-  'Морион':'Очень тёмный дымчатый кварц. На тонких краях иногда виден коричневый просвет.',
-  'Эвдиалит':'Красный или малиновый минерал, который часто встречается в виде ярких участков в более светлой или тёмной породе.',
-  'Хризоколла':'Минерал меди с голубыми и зелёными оттенками. В этом образце голубые участки соседствуют с зелёным малахитом.'
-};
-const exhibitNotes={'4922':'Аммонит','5408':'Морион','5419':'Эвдиалит','5449':'Хризоколла'};
+let library=Object.create(null),exhibitNotes=Object.create(null);
 const photosOf=p=>p.photos.filter(k=>photoCache[k]).map(photoUrl);
 const collection=new Set(readList('keeps').filter(id=>typeof id==='string'));
 const destinations={atlas:'Энциклопедия',museum:'Музей',saved:'Моя коллекция'};
 const exploreUrl=view=>catalogUrl()+'?view='+view;
-const stoneUrl=name=>catalogUrl()+'?stone='+encodeURIComponent(name);
+const stoneUrl=name=>name==='Горный хрусталь'?catalogUrl()+'?q='+encodeURIComponent('кварц прозрачный'):catalogUrl()+'?stone='+encodeURIComponent(name);
 const drawing={
   home:'M3 11 12 3l9 8v10h-6v-7H9v7H3Z',
   catalog:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -160,23 +134,39 @@ function quickLook(p){
   dialog.showModal();
 }
 function museumPage(){
-  const exhibits=products.filter(p=>p.categories.some(c=>c[0]==='Камни интерьерные')&&photosOf(p).length);
-  page(destinations.museum,'<p>Интерьерные камни из каталога · Жуковский</p><section id="exhibit53" class="duo53"></section>');
-  const stage=byId('exhibit53');
-  if(!exhibits.length){stage.textContent='Витрина обновляется.';return}
-  function show(i){
-    const p=exhibits[i],name=exhibitNotes[p.id]||p.stone;
-    stage.innerHTML='<div class="viewer53"></div><div><p class="eyebrow">ВИТРИНА · '+(i+1)+' / '+exhibits.length+'</p><h2>'+esc(name||p.name)+'</h2><p>'+esc(library[name]||p.description)+'</p><p class="muted">Нажмите на фото, чтобы рассмотреть детали. Меняйте ракурс миниатюрами или листайте фото пальцем.</p><div class="actions">'+heart(p)+btn('Карточка образца',productUrl(p))+'</div><div class="actions"><button class="button" id="back53">← Назад</button><button class="button primary" id="next53">Далее →</button></div></div>';
+  const all=Object.keys(exhibitNotes).map(id=>inventory.get(id)).filter(p=>p&&photosOf(p).length);
+  const groups=unique(all.map(p=>exhibitNotes[p.id].group));
+  all.sort((a,b)=>Number(b.id==='4922')-Number(a.id==='4922')||groups.indexOf(exhibitNotes[a.id].group)-groups.indexOf(exhibitNotes[b.id].group));
+  page(destinations.museum,'<p>Коллекция магазина в Жуковском · образцов '+all.length+' · '+sum(all.map(p=>photosOf(p).length))+' фото</p><div class="chips53" id="rooms54"></div><section id="exhibit53" class="duo53"></section><nav class="rail54" aria-label="Все экспонаты"></nav>');
+  const stage=byId('exhibit53'),rail=document.querySelector('.rail54'),rooms=byId('rooms54');
+  if(!all.length){stage.textContent='Витрина обновляется.';return}
+  let exhibits=all;
+  rooms.innerHTML=['Все',...groups].map((g,i)=>'<button data-room="'+i+'" aria-pressed="'+(!i)+'">'+esc(g)+'</button>').join('');
+  rooms.onclick=e=>{
+    const button=e.target.closest('button');if(!button)return;
+    for(const n of rooms.children)n.setAttribute('aria-pressed',button===n);
+    const g=groups[Number(button.dataset.room)-1];
+    exhibits=g?all.filter(p=>exhibitNotes[p.id].group===g):all;
+    show(0);
+  };
+  rail.onclick=e=>{const b=e.target.closest('button');if(b)show(Number(b.dataset.index))};
+  function show(i,initial=false){
+    const p=exhibits[i],info=exhibitNotes[p.id],name=info.title;
+    const text=info.body||(p.id==='4752'&&library['Янтарь'])||library[name]||library[p.stone]||p.description;
+    if(!initial)history.replaceState(null,'',exploreUrl('museum')+'&item='+encodeURIComponent(p.id));
+    rail.innerHTML=exhibits.map((item,j)=>'<button aria-pressed="'+(i===j)+'" data-index="'+j+'"><img loading="lazy" alt="" src="'+esc(picture(item))+'">'+esc(exhibitNotes[item.id].title)+'</button>').join('');
+    rail.scrollLeft=rail.children[i].offsetLeft-rail.clientWidth/2+rail.children[i].offsetWidth/2;
+    stage.innerHTML='<div class="viewer53"></div><div><p class="eyebrow">'+esc(info.group)+' · '+(i+1)+' / '+exhibits.length+'</p><h2>'+esc(name||p.name)+'</h2><p>'+esc(text)+'</p><p class="muted">Нажмите на фото, чтобы рассмотреть детали. Листайте фото пальцем или выбирайте миниатюры.'+(['4003','4521','5449'].includes(p.id)?' Цены на снимках архивные. Сверяйте их с карточкой товара.':'')+'</p><div class="actions">'+heart(p)+btn('Карточка образца',productUrl(p))+'</div><div class="actions"><button class="button" id="back53">← Назад</button><button class="button primary" id="next53">Далее →</button></div></div>';
     photoViewer(p,stage.firstElementChild);
     byId('back53').onclick=()=>show((i+exhibits.length-1)%exhibits.length);
     byId('next53').onclick=()=>show((i+1)%exhibits.length);
     if(stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start'});
   }
-  show(0);
+  show(Math.max(0,all.findIndex(p=>p.id===params.get("item"))),true);
 }
 function featuredMinerals(){
   const entries=Object.keys(library).map(name=>{
-    const goods=products.filter(p=>p.stone===name&&photosOf(p).length);
+    const goods=products.filter(p=>(name==='Горный хрусталь'?/кварц прозрачный/i.test(p.name):p.stone===name)&&photosOf(p).length);
     const p=goods.find(p=>p.stock>0&&wholeBead(p)&&beadSize(p))||goods.find(p=>p.stock>0)||goods[0];
     return p&&{name,p};
   }).filter(Boolean);
@@ -187,11 +177,21 @@ function atlasPage(){
   page(destinations.atlas,'<p>Как узнать камень по цвету, блеску и рисунку</p><label class="find53">Поиск по названию или описанию<input type="search" id="filter53" placeholder="Например, кварц"></label><p id="hits53" role="status"></p><div class="grid" id="books53"></div>');
   const input=byId('filter53');
   function refresh(){
-    const hits=list.filter(({name})=>normalize(name+' '+library[name]).includes(normalize(input.value.trim())));
+    const hits=list.filter(({name})=>name.startsWith(letter)&&normalize(name+' '+library[name]).includes(normalize(input.value.trim())));
     byId('hits53').textContent='Статей найдено · '+hits.length;
     byId('books53').innerHTML=hits.map(({name,p})=>'<article class="book53"><a href="'+stoneUrl(name)+'"><img loading="lazy" alt="'+esc(name)+'" src="'+esc(picture(p))+'"></a><h2>'+esc(name)+'</h2><p>'+esc(library[name])+'</p>'+btn('В каталог →',stoneUrl(name))+'</article>').join('');
   }
-  input.oninput=refresh;refresh();
+  const letters=unique(list.map(({name})=>name[0]));
+  input.parentElement.insertAdjacentHTML('afterend','<div class="chips53" id="letters54">'+['Все',...letters].map(l=>'<button aria-pressed="'+(l==='Все')+'">'+esc(l)+'</button>').join('')+'</div>');
+  let letter='';
+  const bar=byId('letters54');
+  function applyLetter(l){
+    letter=l;
+    for(const b of bar.children)b.setAttribute('aria-pressed',b.textContent===(l||'Все'));
+    refresh();
+  }
+  bar.onclick=e=>{if(e.target.tagName==='BUTTON'){input.value='';applyLetter(e.target.textContent==='Все'?'':e.target.textContent)}};
+  input.oninput=()=>applyLetter('');refresh();
 }
 function homeGallery(){
   const list=featuredMinerals();
@@ -1563,7 +1563,9 @@ async function startStore() {
     const fetchOptional = async url => {
       try {const response=await fetch(url);return response.ok ? await response.json() : {};} catch {return {};}
     };
-    const [response, extra, photos, crops]=await Promise.all([fetch(siteUrl('/catalog-data.json')),fetchOptional(siteUrl('/editorial.json')),fetchOptional(siteUrl('/photo-cache.json')),fetchOptional(new URL('bead-crops.json',document.querySelector('script[src*="store.js"]').src))]);
+    const [guide,response, extra, photos, crops]=await Promise.all([fetchOptional(storeLink("guide.json?v=54")),fetch(siteUrl('/catalog-data.json')),fetchOptional(siteUrl('/editorial.json')),fetchOptional(siteUrl('/photo-cache.json')),fetchOptional(new URL('bead-crops.json',document.querySelector('script[src*="store.js"]').src))]);
+    Object.assign(library,guide.library);
+    Object.assign(exhibitNotes,guide.exhibits);
     calibrated=crops;
     content=extra;
     photoCache=photos;
@@ -1602,8 +1604,8 @@ async function startStore() {
     if(['localhost','127.0.0.1'].includes(location.hostname) && path==='/'){
       const materials=await fetchOptional('/api/pages');
       if(Array.isArray(materials) && (materials.length||params.has('materials'))){
-        if(params.has('materials')) return showMaterials(materials);
-        home();
+        if(params.has('materials')){showMaterials(materials);galleries();return}
+        home();galleries();
         main.insertAdjacentHTML('beforeend','<section class="wrap"><h2>Страницы и события</h2>'+btn('Все материалы','/?materials=1')+'</section>');
         return;
       }

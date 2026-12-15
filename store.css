@@ -645,3 +645,11 @@ footer strong{letter-spacing:.035em;color:#ffdea1}
 #bag-count{display:inline-block}
 #exhibit53{scroll-margin-top:18px}
 @media(max-width:420px){.explore53 a{font-size:13px}.explore53{gap:12px}}
+
+.rail54{position:relative;display:flex;gap:12px;overflow-x:auto;padding:12px 0 18px;scroll-snap-type:x proximity;scrollbar-color:var(--line) transparent}
+.rail54 button{scroll-snap-align:start;flex:0 0 128px;display:flex;flex-direction:column;align-items:center;gap:8px;font:inherit;font-size:14px;line-height:1.2;color:var(--accent);background:#fffaf5;padding:7px 7px 11px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.rail54 img{width:100%;aspect-ratio:1.4;object-fit:cover;border-radius:6px}
+.rail54 button[aria-pressed=true],#rooms54 button[aria-pressed=true],#letters54 button[aria-pressed=true]{background:var(--accent);color:white;outline:none}
+#letters54 button{min-width:36px;min-height:36px;padding:6px}
+#rooms54 button{min-height:40px}
+#exhibit53 h2{overflow-wrap:anywhere}
